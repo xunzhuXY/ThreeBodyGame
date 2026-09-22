@@ -7,6 +7,7 @@ var dead = false
 var last_collision: String = ""
 var death_logged: bool = false 
 var resource_count: int = 0
+var observatory_line: String = ""
 
 #模型文件处理
 var is_read_done = false

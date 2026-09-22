@@ -21,7 +21,7 @@ var voxel_tool: VoxelTool
 var _ready_ok: bool = false      # 初始化失败就别在 _process 里硬跑（否则一屏空引用报错）
 
 # ---- 玩法数值（集中在这里，调平衡只改这一块）----
-const BUILD_COST: int = 3             # 造一个要几个资源
+const BUILD_COST: int = 1             # 造一个要几个资源
 const BUILD_SIZE: float = 4.0         # 方块边长（米）
 const PICK_DISTANCE: float = 25.0     # 能捡多远（米）
 
@@ -30,6 +30,7 @@ var pitch = 0.0
 var pause = false
 
 func _ready():
+	add_to_group("Player")       # ★ 2026-09-22：让观测站等脚本能找到玩家
 	_indicator.visible = false
 	walk_speed = 10
 	jump_velocity = 10

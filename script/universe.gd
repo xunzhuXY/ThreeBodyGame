@@ -95,3 +95,20 @@ func _refresh_bridge(bodies: Array) -> void:
 	for b in bodies:
 		if b.has_method("update_data"):
 			b.update_data()
+
+
+# ---- 快照：把"当前完整物理状态"给出去（观测站/预测要用） ----
+# 2026-09-22 加：预测必须有【速度和质量】，光有位置算不出未来。
+# 返回的是新字典，调用方拿去随便推演，不会动到真实状态。
+func snapshot() -> Array:
+	var out: Array = []
+	for b in get_tree().get_nodes_in_group(group_name):
+		var is_planet: bool = (b.name == "planet")
+		out.append({
+			"name": str(b.name),
+			"mass": float(b.mass),
+			"pos": b.global_position,
+			"vel": b.velocity,
+			"radius": OrbitMath.RADIUS_PLANET if is_planet else OrbitMath.RADIUS_STAR,
+		})
+	return out

@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 globals="*uid://tqeolr52ojne"
 DataBridge="*uid://hrscuvx6eb6c"
 universe="*res://script/universe.gd"
+Era="*uid://df4o1bnki7rlp"
 
 [display]
 
