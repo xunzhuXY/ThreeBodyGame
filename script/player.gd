@@ -9,15 +9,21 @@ extends CharacterBody3D
 @export var _light_on:bool = false
 
 @onready var _indicator := $indicator
-@onready var planet = $"../../Body/Planet2"
 @onready var light = $Camera3D/SpotLight3D
 
-#资源消耗
-const BUILD_COST: int = 3           # 造一个要几个资源
-const BUILD_SIZE: float = 4.0       # 方块边长
+# ---- 世界引用（★ 2026-09-22 重构：不再硬编码节点路径，可在检查器里重新指定）----
+@export var planet_path: NodePath = ^"../../Body/Planet2"
+@export var terrain_path: NodePath = ^"../../Body/Planet2/VoxelLodTerrain2"
 
-var terrain: VoxelLodTerrain
+var planet: Node3D               # 行星（用来算重力方向）
+var terrain: VoxelLodTerrain     # 体素地形
 var voxel_tool: VoxelTool
+var _ready_ok: bool = false      # 初始化失败就别在 _process 里硬跑（否则一屏空引用报错）
+
+# ---- 玩法数值（集中在这里，调平衡只改这一块）----
+const BUILD_COST: int = 3             # 造一个要几个资源
+const BUILD_SIZE: float = 4.0         # 方块边长（米）
+const PICK_DISTANCE: float = 25.0     # 能捡多远（米）
 
 var yaw = 0.0
 var pitch = 0.0
@@ -29,15 +35,18 @@ func _ready():
 	jump_velocity = 10
 	gravity_strength = 9.8
 	scale = Vector3.ONE * player_scale
-	#寻找路径以计算相对位置
-	planet = get_node("../../Body/Planet2") 
-	terrain = get_node("../../Body/Planet2/VoxelLodTerrain2")
-	# 从地形获取 VoxelTool 实例
-	if terrain:
-		voxel_tool = terrain.get_voxel_tool()
-	else:
-		print("Terrain not found!")
+	# ★ 2026-09-22 重构：安全查找 + 说人话的报错
+	#   （原来直接 get_node，找不到时抛的错看不出来是"场景结构变了"）
+	planet = get_node_or_null(planet_path) as Node3D
+	if planet == null:
+		push_error("[player] 找不到行星节点（planet_path = %s）——场景结构被改过？在检查器里重新指一下。" % planet_path)
 		return
+	terrain = get_node_or_null(terrain_path) as VoxelLodTerrain
+	if terrain == null:
+		push_error("[player] 找不到体素地形（terrain_path = %s）——场景结构被改过？在检查器里重新指一下。" % terrain_path)
+		return
+	# 从地形获取 VoxelTool 实例
+	voxel_tool = terrain.get_voxel_tool()
 	
 	# 可选：设置默认通道为 SDF（默认就是）
 	voxel_tool.set_channel(VoxelBuffer.CHANNEL_SDF)
@@ -45,6 +54,7 @@ func _ready():
 	$Camera3D.position = Vector3(0, 0.5, 0)
 	$Camera3D/SpotLight3D.position = Vector3(0,0.5,0)
 	floor_max_angle = deg_to_rad(75)
+	_ready_ok = true
 	to_the_ground()
 	
 	#E键捡走
@@ -61,6 +71,8 @@ func _ready():
 		InputMap.action_add_event("build", kb)
 
 func _process(delta):
+	if not _ready_ok:          # ★ 初始化没成功就别跑，免得刷一屏空引用
+		return
 	if gravity_strength == null:
 		gravity_strength = 0.98
 	#1. 重力方向
@@ -251,7 +263,7 @@ func _process_undig():
 #捡起交互
 func _try_pick() -> void:
 	var best: Node3D = null
-	var best_d: float = 25.0          # 25 米内可捡
+	var best_d: float = PICK_DISTANCE
 	for n in get_tree().get_nodes_in_group("ResourceNodes"):
 		if not is_instance_valid(n):
 			continue
