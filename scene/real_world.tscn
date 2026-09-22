@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://uguobud476p3" path="res://script/free_camera_real.gd" id="5_i3o7j"]
 [ext_resource type="Script" uid="uid://bc66x2la2e1sm" path="res://script/cameraswitch.gd" id="7_etn8w"]
 [ext_resource type="PackedScene" uid="uid://cagf71olfdq45" path="res://scene/charachter/player.tscn" id="7_ohbbx"]
+[ext_resource type="Script" uid="uid://c62ekuaaybbi6" path="res://script/resource_scatter.gd" id="11_shw0y"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_mwdog"]
 panorama = ExtResource("2_shw0y")
@@ -60,6 +61,7 @@ script = ExtResource("2_ohbbx")
 [node name="Mapcamera" type="Camera3D" parent="." unique_id=461834288]
 transform = Transform3D(0.7313537055840245, 0.12774259885020778, 0.669928045216433, 0, 0.982301554701064, -0.18730631498129657, -0.6819983558107132, 0.13698716754085968, 0.7184098820315714, 5014.155206929976, -3.957678241392206, 5015.179601172558)
 keep_aspect = 0
+size = 1500.0
 far = 10000000000.0
 script = ExtResource("5_i3o7j")
 
@@ -70,20 +72,24 @@ script = ExtResource("5_i3o7j")
 [node name="A" type="Node3D" parent="Body" unique_id=533263723]
 
 [node name="A" parent="Body/A" unique_id=755983634 instance=ExtResource("2_0drp8")]
-transform = Transform3D(-879.3646111444489, 0, 476.14901099001725, 0, 1000, 0, -476.14901099001725, 0, -879.3646111444489, -3000, 0, 0)
+transform = Transform3D(13059.715933599402, 0, -16445.17618433107, 0, 21000, 0, 16445.17618433107, 0, 13059.715933599402, -3000, 0, 0)
 
 [node name="B" type="Node3D" parent="Body" unique_id=689373258]
 
 [node name="B" parent="Body/B" unique_id=589386032 instance=ExtResource("1_8bsgp")]
-transform = Transform3D(-1319.0469167166739, 0, 714.2235164850262, 0, 1500, 0, -714.2235164850262, 0, -1319.0469167166739, 0, 3000, 0)
+transform = Transform3D(13059.715933599402, 0, -16445.17618433107, 0, 21000, 0, 16445.17618433107, 0, 13059.715933599402, 0, 3000, 0)
 
 [node name="C" type="Node3D" parent="Body" unique_id=1671184411]
 
 [node name="C" parent="Body/C" unique_id=1551662601 instance=ExtResource("3_0drp8")]
-transform = Transform3D(-615.5552278011145, 0, 333.3043076930122, 0, 700, 0, -333.3043076930122, 0, -615.5552278011145, 0, 0, -3000)
+transform = Transform3D(13059.715933599402, 0, -16445.17618433107, 0, 21000, 0, 16445.17618433107, 0, 13059.715933599402, 0, 0, -3000)
 
 [node name="Player" parent="." unique_id=1131797120 instance=ExtResource("7_ohbbx")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107.9159501384678, -0.41883850342849493, -1.8075286930718373)
+
+[node name="resource" type="Node3D" parent="Player" unique_id=465142855]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -107.9159501384678, 0.41883850342849493, 1.8075286930718373)
+script = ExtResource("11_shw0y")
 
 [node name="cameraswitch" type="Node3D" parent="." unique_id=1681399573]
 script = ExtResource("7_etn8w")

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://luvb1ig18cmq"]
 
-[ext_resource type="Shader" uid="uid://bdqcs7jd3rwqt" path="res://addons/naejimer_3d_planet_generator/shaders/body.gdshader" id="1_b0k00"]
+[ext_resource type="Shader" uid="uid://bdqcs7jd3rwqt" path="res://ad/addons/naejimer_3d_planet_generator/shaders/body.gdshader" id="1_b0k00"]
 [ext_resource type="Texture2D" uid="uid://dxjapfacsp3fk" path="res://addons/naejimer_3d_planet_generator/noises/star.tres" id="2_8dsqn"]
 [ext_resource type="Shader" uid="uid://b8er654l8cu2y" path="res://addons/naejimer_3d_planet_generator/shaders/atmosphere.gdshader" id="3_0hp1p"]
 
@@ -76,7 +76,7 @@ nodes/TimeScale/position = Vector2(140, 140)
 node_connections = [&"output", 0, &"TimeScale", &"TimeScale", 0, &"Animation"]
 
 [node name="Star" type="MeshInstance3D" unique_id=589386032]
-transform = Transform3D(95276.16420825108, 0, 490838.51981457457, 0, 500000, 0, -490838.51981457457, 0, 95276.16420825108, 0, 0, 0)
+transform = Transform3D(-82.56200940984884, 0, 493.13640567515193, 0, 500, 0, -493.13640567515193, 0, -82.56200940984884, 0, 0, 0)
 cast_shadow = 0
 mesh = SubResource("SphereMesh_rrqai")
 

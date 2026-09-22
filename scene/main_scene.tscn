@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://g3fyjalcp112" path="res://scene/real_world.tscn" id="2_fb1ex"]
 [ext_resource type="Script" uid="uid://ej8yc3pnbk4e" path="res://script/pause.gd" id="3_fb1ex"]
 [ext_resource type="Texture2D" uid="uid://bjyjdyjngn4e8" path="res://UI/准心.png" id="4_4wnd8"]
+[ext_resource type="Script" uid="uid://ybseiwuf2ngf" path="res://script/hud.gd" id="4_x5n27"]
 
 [node name="Node3D" type="Node3D" unique_id=1066513828]
 
@@ -17,6 +18,7 @@ process_mode = 3
 script = ExtResource("3_fb1ex")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=439305071]
+script = ExtResource("4_x5n27")
 
 [node name="TextureRect" type="TextureRect" parent="CanvasLayer" unique_id=1722418192]
 anchors_preset = 8

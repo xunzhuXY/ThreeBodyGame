@@ -1,3 +1,10 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# 临时备份（改代码前的快照，不进版本库）
+*.bak*
+
+# 工具的控制台输出（随时能重跑出来）
+tools/logs/
+tools/*.txt

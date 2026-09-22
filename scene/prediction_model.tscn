@@ -89,6 +89,7 @@ script = ExtResource("2_5etco")
 mass = 2000.0
 initial_velocity = Vector3(4.5, -14.8, 3.5)
 color = Color(1, 0, 0, 1)
+radius = 30.0
 metadata/_edit_group_ = true
 
 [node name="GPUParticles3D" type="GPUParticles3D" parent="A" unique_id=1671965509]
@@ -111,6 +112,7 @@ script = ExtResource("2_5etco")
 mass = 1500.0
 initial_velocity = Vector3(-7.7, -4.7, -4.7)
 color = Color(0, 1, 0, 1)
+radius = 30.0
 metadata/_edit_group_ = true
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="B" unique_id=829677869]
@@ -133,6 +135,7 @@ script = ExtResource("2_5etco")
 mass = 1500.0
 initial_velocity = Vector3(6.9, 5.6, 3.3)
 color = Color(0, 0, 1, 1)
+radius = 30.0
 metadata/_edit_group_ = true
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="C" unique_id=1320736417]
@@ -154,6 +157,7 @@ script = ExtResource("2_5etco")
 mass = 40.0
 initial_velocity = Vector3(-6.6, -7.8, 7)
 is_star = false
+radius = 10.0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="planet" unique_id=141087778]
 mesh = SubResource("SphereMesh_a0tk4")

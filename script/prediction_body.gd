@@ -1,5 +1,6 @@
 extends Node3D
 
+@export var sim_group: String = "UniverseSim"
 @export var mass:float = 1.0 #质量
 @export var initial_velocity:Vector3 = Vector3.ZERO #初速度
 @export var color:Color = Color.WHITE #颜色，用于区分
@@ -7,6 +8,7 @@ extends Node3D
 @export var velocity: Vector3
 @export var Lifetime:float = 1000
 @export var total_force:Vector3
+@export var radius: float = 0.5
 
 @export var F:float
 @export var V:float
@@ -34,7 +36,7 @@ func _ready():
 	#timer.timeout.connect(enough_time)
 	Engine.time_scale = 1
 	
-	add_to_group("Universe")
+	add_to_group(sim_group)
 	#print(name,"已入组")
 	
 	#随机生成，位置与速度还有质量
@@ -73,9 +75,10 @@ func _ready():
 	#设置尾迹长度
 	var GPUParticles = get_node_or_null("GPUParticles3D")
 	if GPUParticles:
-		GPUParticles.lifetime = 1000
-		GPUParticles.trail_lifetime = 10000
-		GPUParticles.amount = 10000
+		# 2026-09-21 雨汐改（性能）：原来是 trail_lifetime = 10000 秒 —— 最狠的一个。
+		GPUParticles.lifetime = 8.0
+		GPUParticles.trail_lifetime = 3.0
+		GPUParticles.amount = 400
 		#print(GPUParticles.trail_lifetime)
 	
 	var light = get_node_or_null("light")
@@ -84,6 +87,9 @@ func _ready():
 		light.omni_range = 100
 
 func _physics_process(delta: float):
+	# 2026-09-21 雨汐改：积分交给统一积分器（见 script/universe.gd）。
+	if universe.enabled:
+		return
 	#快速计算模型
 	step = 0.003
 	total_dt = delta * time_scale
@@ -245,6 +251,11 @@ func is_end(bodyA:Node3D,all_bodies:Array):
 	#if not is_inside_tree() or not get_tree():
 		#return
 	#get_tree().change_scene_to_file("res://scene/model.tscn")
+
+func check_end() -> void:
+	# 由 universe.gd 每步调用一次（预测场景：候选不合适的会触发 _deferred_reload 换一组）
+	is_end(self, get_tree().get_nodes_in_group("sim_group"))
+
 
 func _deferred_reload():
 	if not is_inside_tree() or not get_tree():

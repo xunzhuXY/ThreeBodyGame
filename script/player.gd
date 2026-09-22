@@ -12,6 +12,10 @@ extends CharacterBody3D
 @onready var planet = $"../../Body/Planet2"
 @onready var light = $Camera3D/SpotLight3D
 
+#资源消耗
+const BUILD_COST: int = 3           # 造一个要几个资源
+const BUILD_SIZE: float = 4.0       # 方块边长
+
 var terrain: VoxelLodTerrain
 var voxel_tool: VoxelTool
 
@@ -42,6 +46,19 @@ func _ready():
 	$Camera3D/SpotLight3D.position = Vector3(0,0.5,0)
 	floor_max_angle = deg_to_rad(75)
 	to_the_ground()
+	
+	#E键捡走
+	if not InputMap.has_action("pick"):
+		InputMap.add_action("pick")
+		var k := InputEventKey.new()
+		k.physical_keycode = KEY_E
+		InputMap.action_add_event("pick", k)
+	#B键放置
+	if not InputMap.has_action("build"):
+		InputMap.add_action("build")
+		var kb := InputEventKey.new()
+		kb.physical_keycode = KEY_B
+		InputMap.action_add_event("build", kb)
 
 func _process(delta):
 	if gravity_strength == null:
@@ -133,6 +150,10 @@ func _input(event):
 		var target = get_target_voxel()
 		if target.hit:
 			place_voxel(target.hit_point)  
+	if Input.is_action_just_pressed("pick"):
+		_try_pick()
+	if Input.is_action_just_pressed("build"):
+		_try_build()
 	if Input.is_action_just_pressed("light"):
 		_light_on = !_light_on
 		if _light_on:
@@ -226,3 +247,66 @@ func _process_undig():
 		var new_global_pos = terrain.global_transform * offset_local_pos
 		global_position = new_global_pos
 		velocity = Vector3.ZERO
+
+#捡起交互
+func _try_pick() -> void:
+	var best: Node3D = null
+	var best_d: float = 25.0          # 25 米内可捡
+	for n in get_tree().get_nodes_in_group("ResourceNodes"):
+		if not is_instance_valid(n):
+			continue
+		var d: float = global_position.distance_to(n.global_position)
+		if d < best_d:
+			best_d = d
+			best = n
+	if best == null:
+		print("[资源] 附近没有可捡的东西")
+		return
+	globals.resource_count += int(best.amount)
+	print("[资源] 捡到 1 个，共 ", globals.resource_count)
+	best.queue_free()
+
+#建筑交互
+func _try_build() -> void:
+	if globals.resource_count < BUILD_COST:
+		print("[建造] 资源不够（需要 %d，现有 %d）" % [BUILD_COST, globals.resource_count])
+		return
+
+	var target := get_target_voxel()
+	if not target.get("hit", false):
+		print("[建造] 没对着地面")
+		return
+
+	var n: Vector3 = target.get("normal", Vector3.UP)
+	if n.length() > 0.0001:
+		n = n.normalized()
+	var hp: Vector3 = Vector3(target["hit_point"])        # ★ voxel 返回的是 Vector3i，转成 Vector3
+	var pos: Vector3 = hp + n * (BUILD_SIZE * 0.5)
+
+	_spawn_block(pos)
+	globals.resource_count -= BUILD_COST
+	print("[建造] 造好了，还剩 ", globals.resource_count)
+
+#生成方块
+func _spawn_block(pos: Vector3) -> void:
+	var body := StaticBody3D.new()                       # 用 StaticBody 才能站上去
+	get_tree().current_scene.add_child(body)             # ★ 挂到世界，不挂玩家
+	body.global_position = pos
+
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(BUILD_SIZE, BUILD_SIZE, BUILD_SIZE)
+	mi.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.45, 0.7, 1.0)
+	mat.emission_enabled = true
+	mat.emission = Color(0.1, 0.3, 0.6)
+	mat.emission_energy_multiplier = 0.6
+	mi.material_override = mat
+	body.add_child(mi)
+
+	var shape := CollisionShape3D.new()                  # 碰撞体：能站上去靠它
+	var box_shape := BoxShape3D.new()
+	box_shape.size = Vector3(BUILD_SIZE, BUILD_SIZE, BUILD_SIZE)
+	shape.shape = box_shape
+	body.add_child(shape)

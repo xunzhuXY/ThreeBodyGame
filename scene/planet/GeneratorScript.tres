@@ -24,5 +24,5 @@ metadata/_custom_type_script = "uid://5f30o2fyx5d6"
 [resource]
 script = ExtResource("1_x08o4")
 radius = 3500.0
-seed = 4282054182
+seed = 1248681194
 layers = Array[ExtResource("1_xnimc")]([SubResource("Resource_vaykb"), SubResource("Resource_hmcxn")])

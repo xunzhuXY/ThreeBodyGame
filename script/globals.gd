@@ -4,6 +4,9 @@ var radius:float
 var maxd:float = 500
 var center:Vector3
 var dead = false
+var last_collision: String = ""
+var death_logged: bool = false 
+var resource_count: int = 0
 
 #模型文件处理
 var is_read_done = false
@@ -69,31 +72,19 @@ static func rand_vec(x1:float,x2:float,y1:float,y2:float,z1:float,z2:float) -> V
 	return Vector3(x,y,z)
 
 #碰撞检测
-static func collision_end(all_bodies:Array) -> bool:
-	var B:Node3D
-	var A:Node3D
-	var meshA
-	var meshB
-	var sphereA
-	var sphereB
-	var dist_vec
-	globals.dead = false
-	if globals.dead == false:
-		for i in range(0,3):
-			for j in range(i+1,4):
-				B = all_bodies[i]
-				A = all_bodies[j]
-				if A == B:
-					continue
-				meshA = A.get_node_or_null("MeshInstance3D")
-				meshB = B.get_node_or_null("MeshInstance3D")
-				if meshA and meshA.mesh is SphereMesh and meshB and meshB.mesh is SphereMesh:
-					sphereA = meshA.mesh as SphereMesh
-					sphereB = meshB.mesh as SphereMesh
-					dist_vec = B.global_position - A.global_position
-					if dist_vec.length() <= (sphereA.radius + sphereB.radius):
-						globals.dead = true
-						return true
+static func collision_end(all_bodies: Array) -> bool:
+	for i in all_bodies.size():
+		for j in range(i + 1, all_bodies.size()):
+			var a = all_bodies[i]
+			var b = all_bodies[j]
+			if a == b:
+				continue
+			if not ("radius" in a) or not ("radius" in b):
+				continue
+			if (b.global_position - a.global_position).length() <= (a.radius + b.radius):
+				globals.dead = true
+				globals.last_collision = "%s×%s" % [a.name, b.name]
+				return true
 	return false
 
 #三个飞星检测

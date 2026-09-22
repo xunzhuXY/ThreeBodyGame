@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://ceom0k84dkfkp"]
 
+[ext_resource type="Script" uid="uid://k7yjm1xxesvy" path="res://script/body.gd" id="1_fivu8"]
+
 [sub_resource type="SphereShape3D" id="SphereShape3D_4f0g4"]
 margin = 10.0
 radius = 50.05
@@ -14,10 +16,10 @@ material = SubResource("StandardMaterial3D_hp6fw")
 add_uv2 = true
 radius = 50.0
 height = 100.0
-radial_segments = 512
-rings = 512
 
-[node name="Planet" type="StaticBody3D" unique_id=524158030]
+[node name="Planet2" type="StaticBody3D" unique_id=524158030]
+script = ExtResource("1_fivu8")
+radius = 10.0
 metadata/_edit_group_ = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1327819947]
