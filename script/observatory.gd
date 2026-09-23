@@ -190,8 +190,9 @@ func _place_once() -> bool:
 	var from: Vector3 = p.global_position + t * PLACE_DISTANCE + up * 300.0
 	var to: Vector3 = from - up * 600.0
 	var hit := get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(from, to))
+		PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [p]))   # ← ① 排除玩家
 	if hit.is_empty():
+		print("[观测站]：射线打不到地面")                   # ← ② 失败也说话
 		return false
 	global_position = hit.position
 	_make_upright()

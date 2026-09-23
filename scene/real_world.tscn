@@ -73,17 +73,17 @@ script = ExtResource("5_i3o7j")
 [node name="A" type="Node3D" parent="Body" unique_id=533263723]
 
 [node name="A" parent="Body/A" unique_id=755983634 instance=ExtResource("2_0drp8")]
-transform = Transform3D(16338.9600856534, 0, 13192.36079401352, 0, 21000, 0, -13192.36079401352, 0, 16338.9600856534, -3000, 0, 0)
+transform = Transform3D(3098.910181344364, 0, 20770.092818472436, 0, 21000, 0, -20770.092818472436, 0, 3098.910181344364, -3000, 0, 0)
 
 [node name="B" type="Node3D" parent="Body" unique_id=689373258]
 
 [node name="B" parent="Body/B" unique_id=589386032 instance=ExtResource("1_8bsgp")]
-transform = Transform3D(16338.9600856534, 0, 13192.36079401352, 0, 21000, 0, -13192.36079401352, 0, 16338.9600856534, 0, 3000, 0)
+transform = Transform3D(3098.910181344364, 0, 20770.092818472436, 0, 21000, 0, -20770.092818472436, 0, 3098.910181344364, 0, 3000, 0)
 
 [node name="C" type="Node3D" parent="Body" unique_id=1671184411]
 
 [node name="C" parent="Body/C" unique_id=1551662601 instance=ExtResource("3_0drp8")]
-transform = Transform3D(16338.9600856534, 0, 13192.36079401352, 0, 21000, 0, -13192.36079401352, 0, 16338.9600856534, 0, 0, -3000)
+transform = Transform3D(3098.910181344364, 0, 20770.092818472436, 0, 21000, 0, -20770.092818472436, 0, 3098.910181344364, 0, 0, -3000)
 
 [node name="Player" parent="." unique_id=1131797120 instance=ExtResource("7_ohbbx")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107.9159501384678, -0.41883850342849493, -1.8075286930718373)

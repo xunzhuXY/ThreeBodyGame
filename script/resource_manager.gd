@@ -6,13 +6,20 @@ extends Node3D
 #            → 误判"就绪" → 撤点全空。所以这里把玩家整棵子树都排除，并且失败会重试。
 const PICKUP_SCRIPT := preload("res://script/resource_node.gd")
 
-const RESPAWN_SECONDS = 5
+const RESPAWN_SECONDS = 30
 const MAX_ALIVE = 8
 const INITIAL_COUNT = 8
 const DIST_MIN: float = 30.0
 const DIST_MAX: float = 120.0
 const RETRY_INTERVAL: float = 1.0
 const MAX_TRIES: int = 15
+
+#资源点常量
+const POINT_RADIUS :float = 3.5
+const POINT_HEIGHT :float = POINT_RADIUS * 2.0
+const POINT_COLOR = Color(1.0, 0.85, 0.2)
+const POINT_EMISSION = Color(1.0, 0.7, 0.1) #自发光
+const POINT_EMISSION_ENERGY :float = 2.0      #自发光强度
 
 var points:Array = [] #记录生成位置, 每条：{ node, pos, timer }
 var _tries: int = 0
@@ -60,7 +67,7 @@ func _process(delta: float) -> void:
 
 	var placed := _scatter(space, exclude, d_min, d_max)
 	print("[资源] 第 %d 次撒了 %d 个（尝试半径 %.0f~%.0f）" % [_tries, placed, d_min, d_max])
-	if placed >= MAX_ALIVE or _tries >= MAX_TRIES:
+	if placed >= INITIAL_COUNT or _tries >= MAX_TRIES:
 		_done = true
 		
 # 收集一棵子树里所有碰撞体（用来把玩家自己排除出射线）
@@ -101,7 +108,7 @@ func _scatter(space: PhysicsDirectSpaceState3D,
 			continue
 		
 		var n := _spawn(hit.position)
-		points.append({"node": n, "pos": n.global_position, "timer": 0.0})
+		points.append({"node": n, "pos": hit.position, "timer": 0.0})
 		
 		placed += 1
 
@@ -117,14 +124,14 @@ func _spawn(pos:Vector3) -> Node3D:
 
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 3.5
-	sphere.height = 7.0
+	sphere.radius = POINT_RADIUS
+	sphere.height = POINT_HEIGHT
 	mi.mesh = sphere
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.85, 0.2)
+	mat.albedo_color = POINT_COLOR
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.7, 0.1)
-	mat.emission_energy_multiplier = 2.0
+	mat.emission = POINT_EMISSION
+	mat.emission_energy_multiplier = POINT_EMISSION_ENERGY
 	mi.material_override = mat
 	node.add_child(mi)
 	node.taken.connect(_on_taken)                                   # 连信号
