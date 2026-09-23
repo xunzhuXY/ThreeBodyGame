@@ -3,8 +3,15 @@ extends Node3D
 
 @export var amount: int = 1
 
+#给管理器的信号：我被拿走了
+signal taken(node: Node3D)
+
 func _ready() -> void:
 	add_to_group("ResourceNodes")
 
 func _process(delta: float) -> void:
 	rotate_y(delta * 1.5)
+
+func take() -> void:
+	taken.emit(self)      # 先广播
+	queue_free()          # 再销毁

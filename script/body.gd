@@ -79,15 +79,25 @@ func _ready():
 					if d.length() > 0.0 and d.normalized().dot(Vector3.RIGHT) > 0.2 and d.length() < 220.0:
 						pick = idx
 						break
-				if pick >= 0:
-					break
+				if pick < 0:
+					continue
+
+				# ③ 世代不能太安静：至少经历 2 次纪元切换（2026-09-23 加）
+				#    字段由 tools/annotate_pool.gd 算出来写进池子
+				#    理由：实测稳定期中位数 27 分钟，而一世代只有 30~60 分钟
+				#          → 不筛的话，多数世代一次环境剧变都碰不到
+				if int(g.get("switches", 0)) < 2:
+					pick = -1
+					continue
+				break
 			if pick < 0:
 				pick = randi() % pool.size()     # 兜底：实在没有就随便给一组
 			globals.body_rand_index = pick
 			globals.group = pool[pick]
-			print("从候选池取第 %d 组（预期存活 t=%.1f，现实 %.1f 分钟）"
+			print("从候选池取第 %d 组（预期存活 t=%.1f，现实 %.1f 分钟，纪元切换 %d 次）"
 				% [pick, float(globals.group.get("time", 0.0)),
-				   float(globals.group.get("time", 0.0)) / 0.0625 / 60.0])
+				   float(globals.group.get("time", 0.0)) / 0.0625 / 60.0,
+				   int(globals.group.get("switches", 0))])
 		else:
 			# ② 池子不在就退回原来的 body.bin
 			var file = FileAccess.open("user://body.bin", FileAccess.READ)

@@ -4,21 +4,23 @@ extends Node3D
 #   v1 教训：在 _ready() 里撒 → 地形碰撞还没生成
 #   v2 教训：探路射线打中了玩家自己的 CharacterBody3D（根节点没碰撞体，碰撞体在子节点）
 #            → 误判"就绪" → 撤点全空。所以这里把玩家整棵子树都排除，并且失败会重试。
+const PICKUP_SCRIPT := preload("res://script/resource_node.gd")
 
-const COUNT: int = 8
+const RESPAWN_SECONDS = 5
+const MAX_ALIVE = 8
+const INITIAL_COUNT = 8
 const DIST_MIN: float = 30.0
 const DIST_MAX: float = 120.0
 const RETRY_INTERVAL: float = 1.0
 const MAX_TRIES: int = 15
 
-
-
+var points:Array = [] #记录生成位置, 每条：{ node, pos, timer }
 var _tries: int = 0
 var _timer: float = 0.0
 var _done: bool = false
 
-
 func _process(delta: float) -> void:
+	_update_respawns(delta)
 	if _done:
 		return
 	_timer += delta
@@ -28,8 +30,8 @@ func _process(delta: float) -> void:
 	_tries += 1
 
 	var player: Node3D = get_parent()
+	var up : Vector3 = player.global_position.normalized() # 行星在原点，径向就是"上"
 	var exclude := _collect_bodies(player)          # ★ 玩家整棵子树都排除
-	var up: Vector3 = player.global_position.normalized()   # 行星在原点，径向就是"上"
 	var space := get_world_3d().direct_space_state
 
 	# 探路：玩家正上方 300 → 正下方 300。必须打到"不是玩家"的东西（也就是地形）
@@ -56,12 +58,11 @@ func _process(delta: float) -> void:
 		d_min = 3.0
 		d_max = 20.0
 
-	var placed := _scatter(player, up, space, exclude, d_min, d_max)
+	var placed := _scatter(space, exclude, d_min, d_max)
 	print("[资源] 第 %d 次撒了 %d 个（尝试半径 %.0f~%.0f）" % [_tries, placed, d_min, d_max])
-	if placed >= COUNT or _tries >= MAX_TRIES:
+	if placed >= MAX_ALIVE or _tries >= MAX_TRIES:
 		_done = true
-
-
+		
 # 收集一棵子树里所有碰撞体（用来把玩家自己排除出射线）
 func _collect_bodies(node: Node) -> Array:
 	var out: Array = []
@@ -72,12 +73,12 @@ func _collect_bodies(node: Node) -> Array:
 	return out
 
 
-func _scatter(player: Node3D, up: Vector3, space: PhysicsDirectSpaceState3D,
+func _scatter(space: PhysicsDirectSpaceState3D,
 		exclude: Array, d_min: float, d_max: float) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var pickup_script := load("res://script/resource_node.gd")
-
+	var player: Node3D = get_parent()
+	var up : Vector3 = player.global_position.normalized() # 行星在原点，径向就是"上"
 	var tangent_a: Vector3 = up.cross(Vector3.RIGHT)
 	if tangent_a.length() < 0.1:
 		tangent_a = up.cross(Vector3.UP)
@@ -87,7 +88,7 @@ func _scatter(player: Node3D, up: Vector3, space: PhysicsDirectSpaceState3D,
 	var base := player.global_position
 	var placed := 0
 	var guard := 0
-	while placed < COUNT and guard < 400:
+	while placed < INITIAL_COUNT and guard < 400:
 		guard += 1
 		var angle := rng.randf_range(0.0, TAU)
 		var dist := rng.randf_range(d_min, d_max)
@@ -98,24 +99,53 @@ func _scatter(player: Node3D, up: Vector3, space: PhysicsDirectSpaceState3D,
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			continue
-
-		var node := Node3D.new()
-		node.set_script(pickup_script)
-		add_child(node)
-		node.global_position = hit.position + up * 7.0     # ★ v4：放在地表之上（原来 -8 是全埋进地里，看不见）
-
-		var mi := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 3.5
-		sphere.height = 7.0
-		mi.mesh = sphere
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.85, 0.2)
-		mat.emission_enabled = true
-		mat.emission = Color(1.0, 0.7, 0.1)
-		mat.emission_energy_multiplier = 2.0
-		mi.material_override = mat
-		node.add_child(mi)
+		
+		var n := _spawn(hit.position)
+		points.append({"node": n, "pos": n.global_position, "timer": 0.0})
+		
 		placed += 1
 
 	return placed
+
+func _spawn(pos:Vector3) -> Node3D:
+	var player: Node3D = get_parent()
+	var up : Vector3 = player.global_position.normalized() # 行星在原点，径向就是"上"
+	var node := Node3D.new()
+	node.set_script(PICKUP_SCRIPT)
+	add_child(node)
+	node.global_position = pos + up * 7.0    # ★ v4：放在地表之上（原来 -8 是全埋进地里，看不见）
+
+	var mi := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 3.5
+	sphere.height = 7.0
+	mi.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.85, 0.2)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.7, 0.1)
+	mat.emission_energy_multiplier = 2.0
+	mi.material_override = mat
+	node.add_child(mi)
+	node.taken.connect(_on_taken)                                   # 连信号
+	return node   
+
+func _on_taken(node: Node3D) -> void:
+	for rec in points:
+		if rec["node"] == node:
+			print("[资源] 被拿走了，它在 ",rec["pos"])
+			rec["node"] = null
+			rec["timer"] = RESPAWN_SECONDS
+			return
+	print("[资源] 警告：被拿走的点不在表里")
+
+#生成计时
+func _update_respawns(delta:float) -> void:
+	for rec in points:
+		if rec["node"] != null:
+			continue
+		rec["timer"] -= delta
+		if rec["timer"] <= 0.0:
+			rec["node"] = _spawn(rec["pos"])
+			rec["timer"] = 0.0
+			print("[资源] 原地重生了一个")

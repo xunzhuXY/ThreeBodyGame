@@ -277,7 +277,7 @@ func _try_pick() -> void:
 		return
 	globals.resource_count += int(best.amount)
 	print("[资源] 捡到 1 个，共 ", globals.resource_count)
-	best.queue_free()
+	best.take()
 
 #建筑交互
 func _try_build() -> void:

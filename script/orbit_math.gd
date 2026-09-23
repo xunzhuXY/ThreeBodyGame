@@ -16,7 +16,7 @@ extends RefCounted
 
 # ---- 常数（数值必须和游戏里的一致）----
 const G: float = 0.3
-const SOFTENING: float = 0.1
+const SOFTENING: float = 0.1           # 软化因子，避免近距奇点
 const STEP: float = 0.001              # 和 universe.gd 的 STEP 保持一致
 
 # ---- 死亡阈值（和 globals.gd / body.gd 里的数值对齐）----
@@ -39,6 +39,8 @@ const RADIUS_PLANET: float = 10.0
 
 
 # ---- 单个引力 ----
+#数值F = （G*m1*m2/r**2）
+#向量F = 单位向量 * 数值F
 static func gravity(m1: float, m2: float, delta_pos: Vector3) -> Vector3:
 	var d2 := delta_pos.length_squared()
 	if d2 == 0.0:
@@ -50,6 +52,7 @@ static func gravity(m1: float, m2: float, delta_pos: Vector3) -> Vector3:
 # ---- 某个天体受到的总引力 ----
 static func net_force(b: Dictionary, bodies: Array) -> Vector3:
 	var force := Vector3.ZERO
+	#遍历一遍所有星体对b（除了b自己）的力，同时算向量总和，这就是外界对b的力量总和
 	for o in bodies:
 		if o == b:
 			continue
@@ -60,7 +63,9 @@ static func net_force(b: Dictionary, bodies: Array) -> Vector3:
 # ---- 走一步 kick-drift-kick（顺序必须和 universe.gd 一致）----
 static func step(bodies: Array, dt: float) -> void:
 	# ① 先把所有加速度算齐（用同一时刻的位置），再统一半踢
-	var accs: Array[Vector3] = []
+	#加速度 = 合力/质量
+	#速度积分:速度 = 加速度 * dt
+	var accs: Array[Vector3] = []  
 	for b in bodies:
 		var m: float = b["mass"]
 		accs.append(net_force(b, bodies) / m if m != 0.0 else Vector3.ZERO)
@@ -77,6 +82,11 @@ static func step(bodies: Array, dt: float) -> void:
 		var m: float = b["mass"]
 		if m != 0.0:
 			b["vel"] += net_force(b, bodies) / m * (dt * 0.5)
+	
+	#KDK,记好了，是算得准，类似于平均速度
+	#先算前半dt的速度，再算后半dt的速度，最后前后速度之和除以2
+	#这里省掉了v/2，直接v = (a旧 + a新) * dt/2 
+	#实际上算了移动前后的v和a，保证v和精准计算，同时解决了移动到哪的问题
 
 
 # ---- 死亡判定：返回死因字符串；还活着就返回 "" ----
@@ -138,7 +148,7 @@ static func from_group(group: Dictionary) -> Array:
 		if not group.has(key):
 			continue
 		var g: Dictionary = group[key]
-		var is_planet :bool= (key == "P")
+		var is_planet :bool = (key == "P")
 		out.append({
 			"name": "planet" if is_planet else key,
 			"mass": float(g["mass"]),
