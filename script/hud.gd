@@ -26,7 +26,14 @@ func _ready() -> void:
 	add_child(_obs_label)
 
 
-func _process(_delta: float) -> void:
+var _ui_accum: float = 0.0
+
+func _process(delta: float) -> void:
+	# 每帧改 Label 文本会触发排版和字形缓存更新，对帧率不友好；10Hz 足够。
+	_ui_accum += delta
+	if _ui_accum < 0.1:
+		return
+	_ui_accum = 0.0
 	_res_label.text = "资源：%d" % globals.resource_count
 
 	# Era 是自动加载；没配好也不崩

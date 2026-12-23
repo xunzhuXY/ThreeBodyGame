@@ -19,6 +19,9 @@ var planet: Node3D               # 行星（用来算重力方向）
 var terrain: VoxelLodTerrain     # 体素地形
 var voxel_tool: VoxelTool
 var _ready_ok: bool = false      # 初始化失败就别在 _process 里硬跑（否则一屏空引用报错）
+var _awaiting_ground: bool = false   # 地形碰撞还没流出来时先悬停等它，避免掉进行星内部
+var _landing_check: float = 0.0
+var _undig_check: float = 0.0
 
 # ---- 玩法数值（集中在这里，调平衡只改这一块）----
 const BUILD_COST: int = 1             # 造一个要几个资源
@@ -56,7 +59,13 @@ func _ready():
 	$Camera3D/SpotLight3D.position = Vector3(0,0.5,0)
 	floor_max_angle = deg_to_rad(75)
 	_ready_ok = true
-	to_the_ground()
+	# 出生点附近的地形碰撞要等体素流式加载。先摆正镜头，等射线打得到地面
+	# 再落下去；否则玩家会在头几秒穿过还没生成的星球。
+	var radial_up := (global_position - planet.global_position).normalized()
+	global_transform.basis = Basis.looking_at(Vector3(0, 0, -1), radial_up)
+	if not to_the_ground():
+		_awaiting_ground = true
+		print("[player] 地形碰撞还在加载，先悬停等待着陆…")
 	
 	#E键捡走
 	if not InputMap.has_action("pick"):
@@ -81,6 +90,17 @@ func _process(delta):
 	var up = -down
 	#更新物理引擎的向上方向，让 is_on_floor() 正确工作
 	up_direction = up
+
+	if _awaiting_ground:
+		_landing_check -= delta
+		$Camera3D.rotation.x = pitch
+		velocity = Vector3.ZERO
+		if _landing_check <= 0.0:
+			_landing_check = 0.25
+			if to_the_ground():
+				_awaiting_ground = false
+				print("[player] 已着陆")
+		return
 	
 	#2. 应用重力
 	velocity += down * gravity_strength * delta
@@ -131,8 +151,11 @@ func _process(delta):
 	
 	# 7. 执行移动
 	move_and_slide()
-	#防止被埋
-	_process_undig()
+	# 防止被埋；每帧读体素 SDF 太贵，降到 4Hz 足够。
+	_undig_check -= delta
+	if _undig_check <= 0.0:
+		_undig_check = 0.25
+		_process_undig()
 	
 	# 8. 更新玩家朝向：让玩家模型始终面朝 yaw 方向，且保持“向上”为 up
 	# 获取摄像机在切平面内的方向作为参考
@@ -154,6 +177,8 @@ func _process(delta):
 	
 
 func _input(event):
+	if not _ready_ok or _awaiting_ground:
+		return
 	if Input.is_action_just_pressed("dig"):   # 假设左键绑定 "dig"
 		var target = get_target_voxel()
 		if target.hit:
@@ -192,10 +217,10 @@ func _input(event):
 			#Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			##get_tree().paused = false
 
-func to_the_ground():
+func to_the_ground() -> bool:
 	if not planet:
 		#print("Planet is null")
-		return
+		return false
 	
 	# 重力方向（指向行星中心）
 	var down = (planet.global_position - global_position).normalized()
@@ -214,11 +239,13 @@ func to_the_ground():
 		var hit_point = hit.position
 		# 计算玩家脚部到射线命中点的距离（胶囊体半高）
 		var capsule_height = $CollisionShape3D.shape.height  # 假设你的碰撞形状是 CapsuleShape3D
-		var foot_offset = capsule_height * 100
+		var foot_offset = capsule_height * 0.5
 		# 新位置：命中点 + 向上（反重力方向）偏移 foot_offset
 		global_position = hit_point - down * foot_offset
 		velocity = Vector3.ZERO
 		move_and_slide()
+		return true
+	return false
 
 func get_target_voxel(max_distance: float = 50.0) -> Dictionary:
 	var camera = get_viewport().get_camera_3d()
@@ -243,7 +270,9 @@ func place_voxel(hit_point: Vector3):
 func _process_undig():
 	if not terrain:
 		return
-	var vt : VoxelTool = terrain.get_voxel_tool()
+	var vt : VoxelTool = voxel_tool
+	if vt == null:
+		return
 	var to_local := terrain.global_transform.affine_inverse()
 	var local_pos := to_local * global_position
 	vt.channel = VoxelBuffer.CHANNEL_SDF

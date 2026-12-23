@@ -1,8 +1,19 @@
-# sphere_generator.gd
 @tool
 extends VoxelGeneratorScript
 
-const SDF_CHANNEL = VoxelBuffer.CHANNEL_SDF
+# 球形体素行星生成器。
+# 2026-12 性能/视觉改造：
+# - 真正支持 LOD：远处按 2^lod 的步长采样，不再让 LOD>0 的区块全空。
+# - 对完全在行星内部或完全在天空里的区块做早退，避免无意义的逐 voxel 采样。
+# - 噪声实例按线程安全的方式缓存，不再每个区块重复创建。
+# - 洞穴层只在近处 LOD 生成（远景看不见洞穴，省 CPU）。
+
+const SDF_CHANNEL := VoxelBuffer.CHANNEL_SDF
+# 洞穴层默认只保留在 LOD0。细层通过 NoiseLayer.max_lod 控制。
+const CAVE_MAX_LOD := 0
+const SOLID_FILL := -100.0
+const AIR_FILL := 100.0
+const EARLY_OUT_MARGIN := 2.0
 
 @export var radius: float = 50.0
 @export var seed: int = 0
@@ -10,138 +21,147 @@ const SDF_CHANNEL = VoxelBuffer.CHANNEL_SDF
 @export var layers: Array[NoiseLayer] = []
 @export var ZNlayers: Array[ZN_NoiseLayer] = []
 
-#噪声实例
 var noise_instances: Array[FastNoiseLite] = []
-var znnoise_instances: Array[ZN_FastNoiseLite] = []
-var _mutex: Mutex
+var _mutex := Mutex.new()
+var _noise_ready := false
+var _max_offset := 0.0
+
 
 func _init() -> void:
 	_mutex = Mutex.new()
 
+
 func _get_used_channels_mask() -> int:
 	return 1 << SDF_CHANNEL
 
-func _generate_block(buffer:VoxelBuffer,origin:Vector3i,lod:int):
-	#lod为0是是空气
-	if lod != 0:
+
+func _ensure_noise_ready() -> void:
+	if _noise_ready:
 		return
 	_mutex.lock()
-	# 根据层配置创建噪声实例（只创建一次）
-	if noise_instances.size() != layers.size():
+	if not _noise_ready:
 		noise_instances.clear()
+		_max_offset = 0.0
 		for layer in layers:
-			var n = FastNoiseLite.new()
+			var n := FastNoiseLite.new()
 			n.noise_type = FastNoiseLite.TYPE_PERLIN
+			# 层里的 frequency 已经是我们自己乘到世界坐标上的；FastNoiseLite
+			# 自身的 frequency 默认 0.01，必须清零，否则地形会平得几乎没起伏。
+			n.frequency = 1.0
 			n.seed = seed
-			n.fractal_type = FastNoiseLite.FRACTAL_FBM
+			n.fractal_type = FastNoiseLite.FRACTAL_RIDGED if layer.ridged else FastNoiseLite.FRACTAL_FBM
 			n.fractal_octaves = layer.fractal_octaves
-			n.fractal_lacunarity = 2.0
-			n.fractal_gain = 0.5
+			n.fractal_lacunarity = layer.fractal_lacunarity
+			n.fractal_gain = layer.fractal_gain
 			noise_instances.append(n)
-	var local_instances = noise_instances.duplicate()
+			_max_offset += absf(layer.amplitude)
+		_noise_ready = true
 	_mutex.unlock()
-	#if noise_instances.is_empty():
-		#for layer in layers:
-			##遍历每一个噪声
-			#var n = FastNoiseLite.new()                 #创建噪声
-			#n.noise_type = FastNoiseLite.TYPE_PERLIN   #设置噪声类型
-			#n.seed = seed                               #设置种子
-			#n.fractal_type = FastNoiseLite.FRACTAL_FBM  #分型类型,fractal用于细节化噪声
-			#n.fractal_octaves = layer.fractal_octaves      #层数
-			#n.fractal_lacunarity = layer.fractal_lacunarity #频率倍增
-			#n.fractal_gain = layer.fractal_gain
-			#noise_instances.append(n)                   #加入到数组末尾
-	
-	
-	#if znnoise_instances.is_empty():
-		#for layer in ZNlayers:
-			##遍历每一个噪声
-			#var n = ZN_FastNoiseLite.new()                       #创建噪声
-			#n.noise_type = ZN_FastNoiseLite.TYPE_OPEN_SIMPLEX_2   #设置噪声类型
-			#n.seed = seed
-			#n.period = layer.period                              #设置种子
-			#n.fractal_type = ZN_FastNoiseLite.FRACTAL_FBM         #分型类型,fractal用于细节化噪声
-			#n.fractal_octaves  = layer.fractal_octaves                #层数
-			#n.fractal_lacunarity = layer.fractal_lacunar          #频率倍增
-			#n.fractal_gain = layer.fractal_gain
-			#znnoise_instances.append(n)                            #加入到数组末尾
-	
-	var size = buffer.get_size() #获取顶点点位
-	var layer_count = layers.size() #获取噪声层数
-	#var ZNlayer_count = ZNlayers.size()
-	
-	#遍历每一个顶点
+
+
+## 外部改种子后调用，下一次生成会重建噪声实例。
+func restart_with_seed(new_seed: int) -> void:
+	_mutex.lock()
+	seed = new_seed
+	_noise_ready = false
+	_mutex.unlock()
+
+
+func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
+	_ensure_noise_ready()
+
+	var size: Vector3i = buffer.get_size()
+	var step := 1 << lod
+
+	# 区块半径范围：用于内部/外部早退。origin 是 LOD0 坐标。
+	var bmin := Vector3(origin)
+	var bmax := Vector3(
+		origin.x + (size.x - 1) * step,
+		origin.y + (size.y - 1) * step,
+		origin.z + (size.z - 1) * step
+	)
+	var nearest := Vector3(
+		clampf(0.0, bmin.x, bmax.x),
+		clampf(0.0, bmin.y, bmax.y),
+		clampf(0.0, bmin.z, bmax.z)
+	)
+	var min_radius := nearest.length()
+	var max_radius := Vector3(
+		maxf(absf(bmin.x), absf(bmax.x)),
+		maxf(absf(bmin.y), absf(bmax.y)),
+		maxf(absf(bmin.z), absf(bmax.z))
+	).length()
+
+	var margin := _max_offset + EARLY_OUT_MARGIN
+	if max_radius + margin < radius:
+		buffer.fill_f(SOLID_FILL, SDF_CHANNEL)
+		return
+	if min_radius - margin > radius:
+		buffer.fill_f(AIR_FILL, SDF_CHANNEL)
+		return
+
+	var layer_count := layers.size()
+	var skip_caves := lod > CAVE_MAX_LOD
+
+	# 把 Resource 属性取到局部数组里，避免在最内层循环反复访问 Resource。
+	var layer_freq := PackedFloat32Array()
+	var layer_amp := PackedFloat32Array()
+	var layer_min := PackedFloat32Array()
+	var layer_max := PackedFloat32Array()
+	var layer_max_lod := PackedInt32Array()
+	var layer_flags := PackedInt32Array()
+	layer_freq.resize(layer_count)
+	layer_amp.resize(layer_count)
+	layer_min.resize(layer_count)
+	layer_max.resize(layer_count)
+	layer_max_lod.resize(layer_count)
+	layer_flags.resize(layer_count)
+	for i in layer_count:
+		var layer: NoiseLayer = layers[i]
+		layer_freq[i] = layer.frequency
+		layer_amp[i] = layer.amplitude
+		layer_min[i] = layer.min_radius
+		layer_max[i] = layer.max_radius
+		layer_max_lod[i] = layer.max_lod
+		var flags := 0
+		if layer.is_cave:
+			flags |= 1
+		if layer.only_on_surface:
+			flags |= 2
+		layer_flags[i] = flags
+
+	# z / x 外循环，y 内循环；世界坐标只算一次。
 	for x in size.x:
-		for y in size.y:
-			for z in size.z:
-				var pos = origin + Vector3i(x,y,z)         #获取绝对坐标
-				var world_pos = Vector3(pos.x,pos.y,pos.z) #转换为世界坐标
-				var r = world_pos.length()                 #计算体素到原点的距离
-				var sphere_dist = r                        #(距离球心的高度)
-				
-				var target_dist = radius                   #可以理解为基础距离,最初为半径
-														   #sdf:体素到表面的距离
-				var current_sdf = sphere_dist - target_dist#0:表面，正:空气,负:固体
-				
-				#遍历每一层噪音
+		var world_x := float(origin.x + (x << lod))
+		for z in size.z:
+			var world_z := float(origin.z + (z << lod))
+			for y in size.y:
+				var world_y := float(origin.y + (y << lod))
+				var r := sqrt(world_x * world_x + world_y * world_y + world_z * world_z)
+
+				var target_dist := radius
 				for i in layer_count:
-					var layer = layers[i]
-					var noise = noise_instances[i]
-					#var znlayer = ZNlayers[i]
-					#var znnoise = znnoise_instances[i]
-					
-					#检查高度范围,主人要求的喵,不在范围就不管了
-					if r < layer.min_radius or r > layer.max_radius:
+					var flags := layer_flags[i]
+					if (flags & 1) != 0 and skip_caves:
 						continue
-					#if r < znlayer.min_radius or r > znlayer.max_radius:
-						#continue
-					
-					#采样噪声
-					var n = noise.get_noise_3d(
-						world_pos.x * layer.frequency,  #频率
-						world_pos.y * layer.frequency,
-						world_pos.z * layer.frequency
+					if lod > layer_max_lod[i]:
+						continue
+					if r < layer_min[i] or r > layer_max[i]:
+						continue
+
+					var f := layer_freq[i]
+					var n := noise_instances[i].get_noise_3d(
+						world_x * f, world_y * f, world_z * f
 					)
-					var add_noise = n * layer.amplitude #振幅
-					
-					#var znn = znnoise.get_noise_3d(
-						#world_pos.x * znlayer.period,
-						#world_pos.y * znlayer.period,
-						#world_pos.z * znlayer.period
-					#)
-					#var add_znnoise = znn * znlayer.amplitude
-					
-					# 如果该层限制只在现有地表附近添加，则根据当前 SDF 值进行衰减
-					# 保证噪音只生成在我想让它生成的地方
-					if layer.only_on_surface:
-						# 定义“表面附近”的宽度（例如 5.0 个单位）
-						var surface_width = 5.0
-						# 距离表面越远，权重越小（线性衰减）
-						var distance_to_face = abs(current_sdf)
-						var weight = clamp(1.0 - distance_to_face / surface_width,0.0,1.0)
-						add_noise *= weight
-					#if znlayer.only_on_surface:
-						## 定义“表面附近”的宽度（例如 5.0 个单位）
-						#var surface_width = 5.0
-						## 距离表面越远，权重越小（线性衰减）
-						#var distance_to_face = abs(current_sdf)
-						#var weight = clamp(1.0 - distance_to_face / surface_width,0.0,1.0)
-						#add_znnoise *= weight
-					
-					#if znlayer.sea_level:
-						#if r < znlayer.min_radius:
-							#add_znnoise = 0.0
-							#print(add_znnoise)
-					
-					if layer.is_cave:
-						if add_noise < 0.0:
-							current_sdf = 1
+
+					if (flags & 1) != 0:
+						if n < 0.0:
+							target_dist = r - 1.0
 							break
-						break
 					else:
+						var add_noise := n * layer_amp[i]
+						if (flags & 2) != 0:
+							add_noise *= clampf(1.0 - absf(r - target_dist) / 5.0, 0.0, 1.0)
 						target_dist += add_noise
-						#target_dist += add_znnoise
-						current_sdf = sphere_dist - target_dist
-					
-					
-				buffer.set_voxel_f(current_sdf, x, y, z, SDF_CHANNEL)
+
+				buffer.set_voxel_f(r - target_dist, x, y, z, SDF_CHANNEL)

@@ -106,9 +106,13 @@ lights_and_shadows/directional_shadow/16_bits=false
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile=3
 lights_and_shadows/positional_shadow/atlas_16_bits=false
+scaling_3d/scale=0.6
+scaling_3d/fsr_sharpness=0.2
 lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=4
 lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=4
 lights_and_shadows/positional_shadow/atlas_quadrant_2_subdiv=4
+"#æ§è½ä¼åï¼1080pè¾åºãåé¨60%æ¸²æ+FSR2ä¸éæ ·ã#æ³è¦åç1080pï¼æscaleæ¹å1.0ï¼å¸§çä¼ææ¾ä¸éï¼ï¼æåªæ¹mode"=0
+"å³é­ä¸éæ ·ãscaling_3d/mode"=2
 
 [voxel]
 

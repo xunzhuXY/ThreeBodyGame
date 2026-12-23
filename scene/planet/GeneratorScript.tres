@@ -4,25 +4,51 @@
 [ext_resource type="Script" uid="uid://drxx560hv67ku" path="res://scene/planet/sphere_generator.gd" id="1_x08o4"]
 [ext_resource type="Script" uid="uid://5f30o2fyx5d6" path="res://scene/planet/noise_layer.gd" id="1_xnimc"]
 
-[sub_resource type="Resource" id="Resource_vaykb"]
+[sub_resource type="Resource" id="Resource_macro"]
 script = ExtResource("1_xnimc")
-frequency = 0.5
-amplitude = 1.0
-min_radius = 3400.0
-max_radius = 3600.0
-metadata/_custom_type_script = "uid://5f30o2fyx5d6"
+frequency = 0.00075
+amplitude = 26.0
+fractal_octaves = 4
+fractal_lacunarity = 2.0
+fractal_gain = 0.5
+min_radius = 0.0
+max_radius = 4000.0
 
-[sub_resource type="Resource" id="Resource_hmcxn"]
+[sub_resource type="Resource" id="Resource_medium"]
 script = ExtResource("1_xnimc")
-frequency = 1.0
+frequency = 0.0032
+amplitude = 13.0
+fractal_octaves = 4
+fractal_lacunarity = 2.0
+fractal_gain = 0.5
+ridged = true
+min_radius = 0.0
+max_radius = 4000.0
+
+[sub_resource type="Resource" id="Resource_detail"]
+script = ExtResource("1_xnimc")
+frequency = 0.012
+amplitude = 2.0
+fractal_octaves = 3
+fractal_lacunarity = 2.0
+fractal_gain = 0.5
+min_radius = 3300.0
+max_radius = 3700.0
+
+[sub_resource type="Resource" id="Resource_cave"]
+script = ExtResource("1_xnimc")
+frequency = 0.05
 amplitude = 1.0
+fractal_octaves = 3
+fractal_lacunarity = 2.0
+fractal_gain = 0.5
 is_cave = true
+max_lod = 0
 min_radius = 3000.0
-max_radius = 3450.0
-metadata/_custom_type_script = "uid://5f30o2fyx5d6"
+max_radius = 3400.0
 
 [resource]
 script = ExtResource("1_x08o4")
 radius = 3500.0
 seed = 3133186838
-layers = Array[ExtResource("1_xnimc")]([SubResource("Resource_vaykb"), SubResource("Resource_hmcxn")])
+layers = Array[ExtResource("1_xnimc")]([SubResource("Resource_macro"), SubResource("Resource_medium"), SubResource("Resource_detail"), SubResource("Resource_cave")])

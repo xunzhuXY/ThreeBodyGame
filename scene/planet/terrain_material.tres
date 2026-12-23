@@ -1,13 +1,55 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://cxd7b3uswgot6"]
 
 [ext_resource type="Shader" uid="uid://dvcygk8kgawkb" path="res://scene/planet/shader2.gdshader" id="1_2k1ma"]
+[ext_resource type="Texture2D" path="res://assets/terrain/grass_albedo.png" id="2_grass_a"]
+[ext_resource type="Texture2D" path="res://assets/terrain/grass_normal.png" id="3_grass_n"]
+[ext_resource type="Texture2D" path="res://assets/terrain/rock_albedo.png" id="4_rock_a"]
+[ext_resource type="Texture2D" path="res://assets/terrain/rock_normal.png" id="5_rock_n"]
+[ext_resource type="Texture2D" path="res://assets/terrain/sand_albedo.png" id="6_sand_a"]
+[ext_resource type="Texture2D" path="res://assets/terrain/sand_normal.png" id="7_sand_n"]
+[ext_resource type="Texture2D" path="res://assets/terrain/snow_albedo.png" id="8_snow_a"]
+[ext_resource type="Texture2D" path="res://assets/terrain/snow_normal.png" id="9_snow_n"]
+[ext_resource type="Texture2D" path="res://assets/terrain/macro_noise.png" id="10_macro"]
 
 [resource]
 render_priority = 0
 shader = ExtResource("1_2k1ma")
 shader_parameter/u_transition_mask = 0
-shader_parameter/min_height = 3500.0
-shader_parameter/max_height = 4000.0
-shader_parameter/sea_height = 0.0
-shader_parameter/grass_height = 0.5
-shader_parameter/snow_height = 0.8
+shader_parameter/u_lod_fade = Vector2(0, 0)
+shader_parameter/enable_lod_fade = true
+shader_parameter/planet_center = Vector3(0, 0, 0)
+shader_parameter/base_radius = 3500.0
+shader_parameter/snow_altitude_start = 20.0
+shader_parameter/snow_altitude_end = 30.0
+shader_parameter/sand_altitude_start = -30.0
+shader_parameter/sand_altitude_end = -22.0
+shader_parameter/rock_slope_start = 0.055
+shader_parameter/rock_slope_end = 0.22
+shader_parameter/rock_altitude_start = 24.0
+shader_parameter/rock_altitude_end = 38.0
+shader_parameter/snow_slope_start = 0.26
+shader_parameter/snow_slope_end = 0.50
+shader_parameter/height_variation = 6.0
+shader_parameter/grass_albedo = ExtResource("2_grass_a")
+shader_parameter/grass_normal = ExtResource("3_grass_n")
+shader_parameter/rock_albedo = ExtResource("4_rock_a")
+shader_parameter/rock_normal = ExtResource("5_rock_n")
+shader_parameter/sand_albedo = ExtResource("6_sand_a")
+shader_parameter/sand_normal = ExtResource("7_sand_n")
+shader_parameter/snow_albedo = ExtResource("8_snow_a")
+shader_parameter/snow_normal = ExtResource("9_snow_n")
+shader_parameter/macro_noise = ExtResource("10_macro")
+shader_parameter/grass_uv_scale = 0.12
+shader_parameter/rock_uv_scale = 0.09
+shader_parameter/sand_uv_scale = 0.1
+shader_parameter/snow_uv_scale = 0.085
+shader_parameter/macro_uv_scale = 0.0006
+shader_parameter/normal_strength = 0.85
+shader_parameter/grass_roughness = 0.82
+shader_parameter/rock_roughness = 0.78
+shader_parameter/sand_roughness = 0.88
+shader_parameter/snow_roughness = 0.62
+shader_parameter/ambient_occlusion = 0.35
+shader_parameter/haze_color = Color(0.42, 0.56, 0.74, 1)
+shader_parameter/haze_distance = 1400.0
+shader_parameter/haze_strength = 0.5

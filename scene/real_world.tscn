@@ -24,10 +24,31 @@ radiance_size = 6
 background_mode = 2
 sky = SubResource("Sky_b0jpi")
 ambient_light_source = 3
-ambient_light_color = Color(0.14526623, 0.14526626, 0.14526618, 1)
+ambient_light_color = Color(0.28, 0.36, 0.49, 1)
+ambient_light_energy = 0.38
+ambient_light_sky_contribution = 0.22
+tonemap_mode = 3
+tonemap_exposure = 1.15
+tonemap_white = 6.0
+ssr_enabled = false
+ssao_enabled = true
+ssao_radius = 2.2
+ssao_intensity = 2.2
+ssao_power = 1.4
+ssao_detail = 0.55
+ssao_light_affect = 0.15
+glow_enabled = true
 glow_normalized = true
-glow_bloom = 0.2
+glow_intensity = 0.55
+glow_strength = 1.0
+glow_bloom = 0.06
 glow_blend_mode = 0
+glow_hdr_threshold = 1.05
+fog_enabled = false
+adjustment_enabled = true
+adjustment_brightness = 1.0
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
 
 [node name="real" type="Node3D" unique_id=180288766]
 script = ExtResource("1_nif5l")
@@ -41,22 +62,22 @@ environment = SubResource("Environment_50h3t")
 transform = Transform3D(0.17192910027940908, 0, -0.985109326154774, 0, 1, 0, 0.985109326154774, 0, 0.17192910027940908, -169.50280279279335, 0, 0)
 light_color = Color(1, 1, 0.89411765, 1)
 shadow_enabled = true
-directional_shadow_max_distance = 10000.0
-directional_shadow_pancake_size = 10000.0
+directional_shadow_max_distance = 1600.0
+directional_shadow_pancake_size = 1600.0
 script = ExtResource("2_ohbbx")
 
 [node name="Blight" type="DirectionalLight3D" parent="environment" unique_id=550944849]
 light_color = Color(0.8666667, 1, 1, 1)
-shadow_enabled = true
-directional_shadow_max_distance = 10000.0
-directional_shadow_pancake_size = 10000.0
+shadow_enabled = false
+directional_shadow_max_distance = 1600.0
+directional_shadow_pancake_size = 1600.0
 script = ExtResource("2_ohbbx")
 
 [node name="Clight" type="DirectionalLight3D" parent="environment" unique_id=885185647]
 light_color = Color(0.9999996, 0.8755144, 0.7332049, 1)
-shadow_enabled = true
-directional_shadow_max_distance = 10000.0
-directional_shadow_pancake_size = 10000.0
+shadow_enabled = false
+directional_shadow_max_distance = 1600.0
+directional_shadow_pancake_size = 1600.0
 script = ExtResource("2_ohbbx")
 
 [node name="Mapcamera" type="Camera3D" parent="." unique_id=461834288]
@@ -73,20 +94,20 @@ script = ExtResource("5_i3o7j")
 [node name="A" type="Node3D" parent="Body" unique_id=533263723]
 
 [node name="A" parent="Body/A" unique_id=755983634 instance=ExtResource("2_0drp8")]
-transform = Transform3D(3098.910181344364, 0, 20770.092818472436, 0, 21000, 0, -20770.092818472436, 0, 3098.910181344364, -3000, 0, 0)
+transform = Transform3D(8225.399012520344, 0, -19322.08092015012, 0, 21000, 0, 19322.08092015012, 0, 8225.399012520344, -3000, 0, 0)
 
 [node name="B" type="Node3D" parent="Body" unique_id=689373258]
 
 [node name="B" parent="Body/B" unique_id=589386032 instance=ExtResource("1_8bsgp")]
-transform = Transform3D(3098.910181344364, 0, 20770.092818472436, 0, 21000, 0, -20770.092818472436, 0, 3098.910181344364, 0, 3000, 0)
+transform = Transform3D(8225.399012520344, 0, -19322.08092015012, 0, 21000, 0, 19322.08092015012, 0, 8225.399012520344, 0, 3000, 0)
 
 [node name="C" type="Node3D" parent="Body" unique_id=1671184411]
 
 [node name="C" parent="Body/C" unique_id=1551662601 instance=ExtResource("3_0drp8")]
-transform = Transform3D(3098.910181344364, 0, 20770.092818472436, 0, 21000, 0, -20770.092818472436, 0, 3098.910181344364, 0, 0, -3000)
+transform = Transform3D(8225.399012520344, 0, -19322.08092015012, 0, 21000, 0, 19322.08092015012, 0, 8225.399012520344, 0, 0, -3000)
 
 [node name="Player" parent="." unique_id=1131797120 instance=ExtResource("7_ohbbx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 107.9159501384678, -0.41883850342849493, -1.8075286930718373)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3560, 0, 0)
 
 [node name="resource" type="Node3D" parent="Player" unique_id=465142855]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -107.9159501384678, 0.41883850342849493, 1.8075286930718373)
