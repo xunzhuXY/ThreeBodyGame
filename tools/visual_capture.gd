@@ -205,6 +205,11 @@ func _process(delta: float) -> void:
 		var indicator := _player.get_node_or_null("indicator")
 		if indicator != null:
 			indicator.visible = false
+	if _showcase and _main != null:
+		# 某些运行中 HUD 会被重新显示；截图前再压一次，保证验收图不带 UI。
+		var ui_node := _main.get_node_or_null("CanvasLayer") as CanvasLayer
+		if ui_node != null:
+			ui_node.visible = false
 
 	if _shot_taken:
 		if _elapsed > _wait + 0.5:

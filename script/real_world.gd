@@ -20,15 +20,6 @@ const SUN_SHADOW_LIGHTS := {
 
 var visual_checked := false
 var _shadow_update_timer := 0.0
-var _sky_material: ShaderMaterial
-var _sky_last_up := Vector3.ZERO
-var _sky_update_timer := 0.0
-
-func _ready() -> void:
-	# 行星天空 shader 的“本地向上”由脚本提供，避免让 Sky 走 REALTIME 重算。
-	var world_env := get_node_or_null("environment/WorldEnvironment") as WorldEnvironment
-	if world_env != null and world_env.environment != null and world_env.environment.sky != null:
-		_sky_material = world_env.environment.sky.sky_material as ShaderMaterial
 
 func _process(delta):
 	player.global_position = Vector3(PLAYER_ORBIT_RADIUS, 0, 0)
@@ -48,11 +39,6 @@ func _process(delta):
 		_shadow_update_timer = 0.35
 		_update_sun_shadows()
 
-	_sky_update_timer -= delta
-	if _sky_update_timer <= 0.0:
-		_sky_update_timer = 0.2
-		_update_sky_local_up()
-
 	# 2026-09-22 视觉自检：启动打一次"视觉半径"，确认比例还对得上
 	#   （恒星实测半径应该 ≈ 物理 30 × VISUAL_SCALE = 9000~10500）
 	if not visual_checked:
@@ -64,23 +50,6 @@ func _process(delta):
 				r = inst.mesh.radius * inst.scale.x
 			print("[视觉] %s 世界半径 = %.0f ｜ 离行星 %.0f" % [nm, r, inst.global_position.length()])
 		print("[视觉] 行星球体素半径 = 3500（该是恒星的 1/3）")
-
-
-func _update_sky_local_up() -> void:
-	if _sky_material == null:
-		return
-	var body := get_tree().get_first_node_in_group("Player") as Node3D
-	if body == null:
-		return
-	var pos := body.global_position
-	if pos.length_squared() < 1.0:
-		return
-	var up := pos.normalized()
-	# 只在行星上的方向明显改变时更新天空；站着不动/小步移动不重算。
-	if up.distance_squared_to(_sky_last_up) < 0.000004:
-		return
-	_sky_last_up = up
-	_sky_material.set_shader_parameter("local_up", up)
 
 
 func _update_sun_shadows() -> void:

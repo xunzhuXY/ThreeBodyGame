@@ -5,11 +5,11 @@
 
 **[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) · [天空与全局光照](docs/天空与全局光照_2026-12-23.md) · [体素植被系统](docs/植被系统_2026-12-23.md) · [更新日志](CHANGELOG.md)
 
-当前版本：**`261223.3`**（2026-12-23）
+当前版本：**`261223.4`**（2026-12-23）
 
-![ThreeBody 微体素森林与三太阳](docs/render_compare/forest_sky_sun.png)
+![ThreeBody 球壳大气下的微体素森林](docs/render_compare/atmo_ground_hd.png)
 
-> 当前是开发中原型，不是完整成品：没有主菜单、存档、完整科技树和终局飞船流程；水面尚未加入。行星天空/大气与 SDFGI 这一轮已经加入，植被体素缩到 0.25m；但地形本身仍是 1m 平滑 Transvoxel，离参考画面的微体素地面还有差距。
+> 当前是开发中原型，不是完整成品：没有主菜单、存档、完整科技树和终局飞船流程；水面尚未加入。行星天空已升级为可随高度变化的球壳大气（不是天空盒），但仍不是完整的 KSP 大气/飞行系统；地形仍是 1m 平滑 Transvoxel，离微体素地面和行星轨道 LOD 还有差距。
 
 ## 当前有什么
 
@@ -24,7 +24,7 @@
 - **观测站**：自动选点生成；靠近后按 `F` 可推演未来 120 现实秒的纪元变化（不是“预言机”）。
 - **资源与建造**：资源点随机生成、拾取、30 秒原地重生；资源可兑换成 4m 方块建造出来。
 - **视觉与性能**（2026-12-23 改造）：
-  - 程序化天空/大气：按玩家径向方向翻转，三太阳白昼/夕阳/光晕、星空、本地地平线；星野使用原全景贴图。
+  - 球壳大气（不是天空盒）：星野才用全景贴图；sky shader 对每条视线在 3500m 行星、4200m 大气顶之间做 16 步 Rayleigh/Mie 积分，太阳遮挡/透射、三太阳白昼/夕阳/光晕、随高度从地面过渡到太空，并在大气顶外产生蓝色边缘光。地图视角只显示星空。
   - SDFGI（2 cascades / 0.5m / 96m）近似间接光；Godot 4.6 没有原生路径追踪，这是近似方案。
   - 双精度构建 + SDFGI 需要把相机 `far` 控制在约 200000 以内（详见 [天空与全局光照](docs/天空与全局光照_2026-12-23.md)）；地图正交视角临时关闭 SDFGI。
   - 0.25m 体素树/灌木/岩石、细 3D 草叶和更密的草地；仍无水面、无嵌套 LOD 树。
@@ -36,13 +36,13 @@
 
 ## 截图
 
-两张图来自 seed=7 的同一落点：一张看天空/恒星，一张看近景草与树皮。输出均为 1920×1080，使用项目默认 FSR2 60%。
+地面与高空两张图都来自 seed=7，输出 1920×1080，使用项目默认 FSR2 60%。高空图把相机冻结在半径 4300m 处；它展示的是天空 shader 的大气边缘和星空，目前还没有真正的飞行玩法或轨道星球 LOD。
 
-| 天空、三太阳与 0.25m 树 | 近景草叶与地面 |
+| 地面 · 球壳大气 | 大气顶外 · 大气边缘与星空 |
 |---|---|
-| ![三太阳与微体素森林](docs/render_compare/forest_sky_sun.png) | ![微体素草与树皮](docs/render_compare/forest_grass_hd.png) |
+| ![地面球壳大气](docs/render_compare/atmo_ground_hd.png) | ![4300m 大气边缘](docs/render_compare/atmo_orbit.png) |
 
-更早的林间与地形阶段截图仍在 [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) 和 [植被系统](docs/植被系统_2026-12-23.md) 中。
+`.3` 阶段的地面天空/植被截图仍保留在 [植被系统](docs/植被系统_2026-12-23.md) 中，地形阶段截图在 [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md)。
 
 ## 运行环境
 
@@ -162,7 +162,8 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 本机（i9-14900HX + RTX 5070 Laptop，DEBUG 运行，1080p）的参考数据：
 
 - 开启 Environment 全局雾时约 6–9 FPS；关闭后恢复 60+ 区间，现用 shader 内距离雾替代。
-- **261223.3** 默认性能模式（FSR2 60%）下，冻结机位截图实测约 180–220 FPS（天空 + SDFGI + 0.25m 植被）；数值会随恒星候选、窗口焦点和流送变化，不是严格基准。
+- **261223.3** 默认性能模式（FSR2 60%）下，冻结机位截图实测约 180–220 FPS（地表天空 + SDFGI + 0.25m 植被）；数值会随恒星候选、窗口焦点和流送变化，不是严格基准。
+- **261223.4** 把天空换成 16 步球壳大气积分后，地面冻结机位约 185–240 FPS；4300m 高空测试约 490–555 FPS，但那里加载的近景地形块很少，不是完整行星轨道的性能基准。
 - 相机远裁剪面必须控制在约 200000 以内才能稳定使用 SDFGI；原来的 1e8/1e10 会在双精度构建 + SDFGI 下掉设备（[Godot #114677](https://github.com/godotengine/godot/issues/114677)）。
 - .2 时首次启动约 6 秒落地、植被约 8–10 秒就绪；.3 增加了 0.25m 树木、更密草和 SDFGI，首次加载/流送更重（截图验收默认等 18 秒），尚未单独计时。流送期间仍会出现 100–400ms 的帧时间尖峰。
 - 植被规模（seed=7 落点，**0.25m 体素**）：约 1013 棵树、88 个灌木、21 块岩石、1.77 万丛草、536 朵花。草密度 0.92，草格 0.90m；树块 64m、草块 16m。
@@ -178,7 +179,7 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 | 渲染分辨率 / 上采样 | `project.godot` → `rendering/scaling_3d/*` |
 | 视距 / LOD / mesh block | `scene/planet/planetvoxel.tscn`、`scene/charachter/player.tscn` |
 | 地形颜色、雪线、岩坡、纹理密度 | `scene/planet/terrain_material.tres` / `shader2.gdshader` |
-| 天空颜色、太阳光晕、星野/白昼 | `scene/planet/planet_sky.gdshader`；`scene/real_world.tscn` 的 SkyMaterial |
+| 球壳大气高度、密度、散射、曝光 | `scene/planet/planet_sky.gdshader`；`scene/real_world.tscn` 的 SkyMaterial（`atmosphere_top` / `scale_height` / `atmosphere_exposure`） |
 | SDFGI 半径 / 精度 / bounce | `scene/real_world.tscn` 的 Environment → `sdfgi_*` |
 | SDFGI 相机远平面上限 | `scene/charachter/player.tscn`、`scene/real_world.tscn` 的 `far`（当前 200000） |
 | 地图视角的 SDFGI / 星空切换 | `script/cameraswitch.gd` |
@@ -199,7 +200,10 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 & "<godot-4.6-voxel-double.exe>" --path . res://tools/runtime_probe.tscn -- --seconds=18 --terrain-seed=7
 
 # 固定机位截图（--scale=1.0 为原生画质；不加则用项目默认 FSR2 60%）
-& "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=18 --timeout=55 --surface-radius=3511 --face-sun --showcase --terrain-seed=7 --out=res://docs/render_compare/forest_sky_sun.png
+& "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=18 --timeout=60 --surface-radius=3511 --face-sun --showcase --terrain-seed=7 --out=res://docs/render_compare/atmo_ground_hd.png
+
+# 高空 / 大气顶外测试（半径 4300m，向下看）
+& "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=18 --timeout=60 --surface-radius=4300 --pitch=-0.75 --showcase --terrain-seed=7 --out=res://docs/render_compare/atmo_orbit.png
 
 # 重新生成地形贴图（需要 Python + numpy + Pillow）
 python tools/generate_terrain_textures.py
@@ -224,6 +228,8 @@ python tools/generate_terrain_textures.py
 7. **完整玩法**：主菜单、存档、完整科技树、飞船终局、多周目局外成长。
 8. **流送平滑性**：首次进入或跨大块时仍有帧时间尖峰；把植被分块生成搬到后台线程是下一步性能工作。
 9. **性能细节**：三颗太阳全开阴影仍然很贵；本轮只做了单投影 + 4096/2 splits/400m 的折中。
+10. **飞行与轨道星球 LOD**：球壳大气已经随相机高度变化，但还没有飞行控制、再入/出大气逻辑或完整轨道星球 LOD。4300m 测试里看到的行星表面仍是现有近景体素地形块；要从太空看完整行星并飞进飞出，需要下一步补轨道级地形/碰撞与飞行系统。
+11. **天空是 sky-only 近似**：行星圆盘前没有独立的大气壳层/深度后处理薄雾；云、折射、多次散射和体积光也没有。当前只在行星轮廓外和大气内部产生散射。
 
 ## 版本与更新记录
 
@@ -243,8 +249,8 @@ python tools/generate_terrain_textures.py
 
 ThreeBody is a work-in-progress Godot 4.6 voxel survival prototype set in a chaotic three-star system. It requires a **custom Godot 4.6 build with double precision and the Voxel Tools module**; stock Godot does not include the voxel classes.
 
-Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. The latest 2026-12-23 pass (version `261223.3`) adds a procedural planetary sky with local-up atmosphere, three-star sunset/sun glows, a star field, and SDFGI approximation; tree/bush/rock voxels are refined to 0.25 m, and grass was rebuilt as thin closed 3D voxel blades. The terrain itself is still a 1 m smooth Transvoxel surface; a near-field 0.25 m overlay prototype was tested but rejected for seams, SDFGI side-wall lighting and a ~1 s synchronous rebuild, and the next step is a proper terrain-resolution/LOD rework. SDFGI requires camera far to stay within roughly 200,000 on this double-precision build (see Godot issue #114677). FSR2 at 60% remains the default. See [the sky/GI write-up](docs/天空与全局光照_2026-12-23.md), [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md), and [the vegetation write-up](docs/植被系统_2026-12-23.md).
+Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. The latest 2026-12-23 pass (version `261223.4`) replaces the surface-locked sky with a **spherical, altitude-aware atmosphere** in the sky shader: a 16-step Rayleigh/Mie integration between the 3500 m planet and the 4200 m atmosphere top, with three suns, planet shadowing, sun-transmittance approximation, a star field that is only visible outside the atmosphere, and a blue limb glow. It is not a skybox, but it is also not the full KSP system: there is no in-front-of-planet atmospheric shell/post-process, no volumetric clouds, no flight/escape gameplay, and the 4300 m test still shows the existing near-field terrain LOD rather than a dedicated orbital planet globe. SDFGI is used as an approximation of GI; because this is a double-precision build, camera far must stay within roughly 200,000 (see Godot issue #114677), and the orthographic map view temporarily disables SDFGI. Trees/bushes/rocks are 0.25 m voxels and grass is thin closed 3D voxels; the terrain itself is still a 1 m smooth Transvoxel surface. FSR2 at 60% remains the default. See [the sky/atmosphere write-up](docs/天空与全局光照_2026-12-23.md), [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md), and [the vegetation write-up](docs/植被系统_2026-12-23.md).
 
-Current version: `261223.3` (2026-12-23). Release notes are in [CHANGELOG.md](CHANGELOG.md).
+Current version: `261223.4` (2026-12-23). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 The project is Chinese-first: code comments and design docs are mostly in Chinese. Issues and pull requests are welcome.

@@ -8,6 +8,42 @@
 
 ---
 
+## [261223.4] - 2026-12-23
+
+第四版：把上一版“只按地面径向方向绘制”的程序化天空，升级成**随相机高度变化的球壳大气**。星野仍使用全景贴图，但可见的蓝天、地平线、太阳透射和 4300m 高空的大气边缘不是天空盒，而是 sky shader 在球壳内做 16 步 Rayleigh/Mie 积分算出来的。
+
+> 这不是完整的 KSP 大气/飞行系统：当前是 sky-only 大气，没有行星圆盘前的大气壳层/深度后处理、体积云或飞行控制；从太空看完整行星还需要独立的轨道星球 LOD。
+
+### 新增 / 改动
+
+- `scene/planet/planet_sky.gdshader` 重写为球壳大气：
+  - 行星半径 3500m、大气顶 4200m、标高 110m；
+  - 每条视线 16 步积分，Rayleigh + Mie 散射；
+  - 三颗太阳分别计算行星遮挡与近似太阳透射；低太阳时透射偏暖；
+  - 在行星内部/大气内/大气外使用同一套模型；从大气顶外看行星轮廓时产生蓝色大气边缘光；
+  - 星空使用 `SKY_COORDS` 采样原 `space_background.png`；大气内部白昼压暗星空；
+  - 使用 sky shader 的 `POSITION` 作为相机世界坐标，旧 `local_up`/`camera_position` uniform 与 `real_world.gd` 的天空更新逻辑已移除。
+- 地图视角（正交相机）继续关闭 SDFGI，并设置 `space_mode = true` 只显示星空。
+- `atmosphere_exposure` 默认材质值调到 6.0；SDFGI 仍为 2 cascades / 0.5m / 96m。
+- `visual_capture` 在 `--showcase` 时每帧再隐藏一次 HUD，避免截图偶发重新出现资源/纪元 UI。
+- 新增测试机位：`--surface-radius=4300 --pitch=-0.75` 可把相机放到大气顶外向下看。
+
+### 实测
+
+- 地面 3511m 冻结机位：约 185–240 FPS（随太阳高度/候选变化）。
+- 4300m 高空测试：约 490–555 FPS；那里加载的近景地形块很少，不能当轨道行星渲染的性能数据。
+- 地面截图：[atmo_ground_hd.png](docs/render_compare/atmo_ground_hd.png)；高空截图：[atmo_orbit.png](docs/render_compare/atmo_orbit.png)。
+
+### 已知限制
+
+- 大气是 sky-only 模型；视线正对行星时，行星圆盘前没有额外的大气薄雾层。
+- 4300m 测试中的行星表面仍是现有近景地形 LOD，不是专用轨道星球/全球地形；飞行控制和真正飞出/再入大气尚未实现。
+- 地形仍是 1m 平滑 Transvoxel；0.25m 微体素地面仍是下一步。
+- 植被 LOD、树碰撞、水面、云/体积光仍未做。
+- SDFGI 要求相机 `far` ≤ 约 200000（[Godot #114677](https://github.com/godotengine/godot/issues/114677)）。
+
+---
+
 ## [261223.3] - 2026-12-23
 
 第三版：加入**程序化行星天空、三太阳光晕、SDFGI 间接光**，并将植被细分到 0.25m；重做草叶，使其从平面片/粗方柱变为细 3D 体素草。地形本身仍是 1m 平滑 Transvoxel；0.25m 近景微体素地面原型因拼缝、SDFGI 发黑和约 1 秒同步重建卡顿，未放入正式场景，下一步改为从地形分辨率/LOD 层重做。

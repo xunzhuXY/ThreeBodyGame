@@ -18,13 +18,15 @@
 [sub_resource type="ShaderMaterial" id="SkyMaterial_planet"]
 shader = ExtResource("13_sky")
 shader_parameter/star_panorama = ExtResource("2_shw0y")
+shader_parameter/planet_radius = 3500.0
+shader_parameter/atmosphere_top = 4200.0
+shader_parameter/scale_height = 110.0
+shader_parameter/rayleigh_coeff = Vector3(0.00045, 0.00095, 0.0019)
+shader_parameter/mie_coeff = 9e-05
+shader_parameter/mie_g = 0.78
 shader_parameter/star_strength = 1.5
-shader_parameter/daylight_strength = 1.0
-shader_parameter/sunset_mix = 0.8
-shader_parameter/sun_glow_strength = 0.22
-shader_parameter/sun_glow_power = 96.0
-shader_parameter/atmosphere_exposure = 1.0
-shader_parameter/local_up = Vector3(1, 0, 0)
+shader_parameter/atmosphere_exposure = 6.0
+shader_parameter/space_mode = false
 
 [sub_resource type="Sky" id="Sky_b0jpi"]
 sky_material = SubResource("SkyMaterial_planet")
