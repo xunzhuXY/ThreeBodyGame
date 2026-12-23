@@ -3,7 +3,9 @@
 > 一个在 **Godot 4.6**（双精度构建 + Voxel Tools 模块）里开发的三体系统生存 / 演化原型。
 > 玩家降落在一颗体素行星上，在三颗恒星的混沌引力下求生：看轨道、等纪元、挖矿、建造、观测。
 
-**[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md)
+**[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) · [更新日志](CHANGELOG.md)
+
+当前版本：**`261223.1`**（2026-12-23）
 
 ![ThreeBody 性能模式截图](docs/render_compare/performance_fsr2_60.png)
 
@@ -194,6 +196,13 @@ python tools/generate_terrain_textures.py
 5. **完整玩法**：主菜单、存档、完整科技树、飞船终局、多周目局外成长。
 6. **性能细节**：三颗太阳全开阴影很贵；远处植被和水面需要单独预算。
 
+## 版本与更新记录
+
+- 版本格式：**`yymmdd.n`**，例如 `261223.1` = 2026-12-23 当天的第 1 个对外版本。
+- 当前版本写在 `project.godot` 的 `application/config/version`，并同步到 README 和 Git tag。
+- 每次对外更新都在 [CHANGELOG.md](CHANGELOG.md) 追加一个版本条目，写清新增、修复、性能和兼容性变化。
+- 2026-09 的早期开发流水仍保留在 [docs/变更日志.md](docs/变更日志.md)。
+
 ## 许可证与第三方
 
 - 仓库现有 `LICENSE` 为 MIT 许可文本（版权归其原作者 Rémi）；如果你希望以其他许可证发布游戏本体，请在合并前确认。
@@ -206,5 +215,7 @@ python tools/generate_terrain_textures.py
 ThreeBody is a work-in-progress Godot 4.6 voxel survival prototype set in a chaotic three-star system. It requires a **custom Godot 4.6 build with double precision and the Voxel Tools module**; stock Godot does not include the voxel classes.
 
 Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. Recent work (2026-12-23) focused on terrain materials, three-sun lighting, LOD correctness, seam removal, and load/runtime performance. FSR2 upscaling at 60% is enabled by default; see [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md) for details.
+
+Current version: `261223.1` (2026-12-23). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 The project is Chinese-first: code comments and design docs are mostly in Chinese. Issues and pull requests are welcome.
