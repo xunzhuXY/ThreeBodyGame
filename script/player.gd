@@ -32,6 +32,11 @@ var yaw = 0.0
 var pitch = 0.0
 var pause = false
 
+func is_terrain_ready() -> bool:
+	# 加载遮罩用它判断玩家是否已经不再等待地形碰撞。
+	return _ready_ok and not _awaiting_ground
+
+
 func _ready():
 	add_to_group("Player")       # ★ 2026-09-22：让观测站等脚本能找到玩家
 	_indicator.visible = false

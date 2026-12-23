@@ -26,6 +26,7 @@ var _auto_shot := ""
 var _elapsed := 0.0
 var _print_timer := 0.0
 var _auto_done := false
+var _orbital_cutoff := 4050.0
 
 
 func _ready() -> void:
@@ -70,6 +71,12 @@ func _ready() -> void:
 	if _generator == null:
 		push_error("[flight] no generator")
 		return
+	# 与 orbital_planet.gd 使用同一个公式：不要让本地地形视距短于
+	# 到 globe 的切换高度，否则中间会出现“看不到地面也没 globe”的高度带。
+	var surface_radius := 3500.0
+	if _generator.get("radius") != null:
+		surface_radius = float(_generator.get("radius"))
+	_orbital_cutoff = minf(4050.0, surface_radius + absf(_terrain.scale.x) * float(_terrain.view_distance))
 
 	_camera = Camera3D.new()
 	_camera.name = "FlightCamera"
@@ -143,10 +150,11 @@ func _process(delta: float) -> void:
 		if dir.length_squared() > 0.0001:
 			_camera.global_position += dir.normalized() * speed * delta
 
-	# 轨道 LOD 由 orbital_planet.gd 切换；高于大气顶后不再请求近景地形块。
+	# 轨道 LOD 由 orbital_planet.gd 切换；超过当前档位的有效切换高度后
+	# 不再请求近景地形块。
 	alt = _camera.global_position.length()
 	if _viewer != null:
-		_viewer.view_distance = 0 if alt > 4050.0 else viewer_distance
+		_viewer.view_distance = 0 if alt > _orbital_cutoff else viewer_distance
 
 	_print_timer -= delta
 	if _print_timer <= 0.0:

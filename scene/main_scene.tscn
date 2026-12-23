@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://ej8yc3pnbk4e" path="res://script/pause.gd" id="3_fb1ex"]
 [ext_resource type="Texture2D" uid="uid://bjyjdyjngn4e8" path="res://UI/准心.png" id="4_4wnd8"]
 [ext_resource type="Script" uid="uid://ybseiwuf2ngf" path="res://script/hud.gd" id="4_x5n27"]
+[ext_resource type="Script" path="res://script/loading_overlay.gd" id="5_loading"]
 
 [node name="Node3D" type="Node3D" unique_id=1066513828]
 
@@ -34,3 +35,14 @@ grow_horizontal = 2
 grow_vertical = 2
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("4_4wnd8")
+
+[node name="LoadingOverlay" type="Control" parent="CanvasLayer"]
+z_index = 100
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_loading")

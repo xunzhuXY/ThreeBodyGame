@@ -12,6 +12,10 @@ extends Node3D
 
 @export var terrain_path: NodePath = ^"../Body/Planet2/VoxelLodTerrain2"
 @export var vegetation_path: NodePath = ^"../Vegetation"
+# 最高切换高度。实际切换还会受当前地形视距限制：
+# effective = min(switch_altitude, 行星半径 + 当前世界视距)。
+# 这样像 micro 档（视距 128m）不会出现“近景地形已看不见、globe 还没切”
+# 的中空高度带；quality 档仍会在 4050m 附近切换。
 @export var switch_altitude := 4050.0
 @export var longitude_segments := 256
 @export var latitude_segments := 128
@@ -48,7 +52,8 @@ func _process(_delta: float) -> void:
 	if cam == null:
 		return
 	var alt := cam.global_position.length()
-	var orbital := alt > switch_altitude
+	var threshold := _effective_switch_altitude()
+	var orbital := alt > threshold
 	if orbital == _orbital:
 		return
 
@@ -62,7 +67,18 @@ func _process(_delta: float) -> void:
 	if _vegetation != null:
 		_vegetation.visible = not orbital
 	if debug_log:
-		print("[orbital] altitude=%.0f orbital=%s built=%s build_ms=%d" % [alt, orbital, _built, _build_ms])
+		print("[orbital] altitude=%.0f threshold=%.0f orbital=%s built=%s build_ms=%d" % [alt, threshold, orbital, _built, _build_ms])
+
+
+func _effective_switch_altitude() -> float:
+	var threshold := switch_altitude
+	if _terrain == null or _generator == null:
+		return threshold
+	var surface_radius := 3500.0
+	if _generator.get("radius") != null:
+		surface_radius = float(_generator.get("radius"))
+	var world_view := absf(_terrain.scale.x) * float(_terrain.view_distance)
+	return minf(threshold, surface_radius + world_view)
 
 
 func _build_globe() -> void:

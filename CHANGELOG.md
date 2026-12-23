@@ -4,7 +4,44 @@
 > `yymmdd` 是发布日（年/月/日各两位），`n` 是当天的第几个对外版本（从 1 开始；同一天第二次更新用 `.2`，第二天重置为 `.1`）。
 >
 > 当前版本写在 `project.godot` 的 `application/config/version`，并同步到 README 和 Git tag。
-> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，性能/微体素近景见 [docs/性能与微体素LOD_2026-12-24.md](docs/性能与微体素LOD_2026-12-24.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+
+---
+
+## [261224.1] - 2026-12-24
+
+性能优先的微体素近景版：解决 261223.5 的 0.5m 全视距地形“很卡”的问题，同时把默认近景分辨率进一步降到 0.25m，并加入加载遮罩和可选地形档位。
+
+### 改动
+
+- 地形档位（`scene/planet/terrain.gd` + `--terrain-profile=...`）：
+  - **micro（默认）**：0.25m 近景，view_distance=512（约 128m 世界），lod_distance=32（约 8m LOD0），collision_lod_count=4，mesh_block_size=64；
+  - **balanced**：0.5m/256m，LOD0 16m，collision_lods=3，mesh_block=32；
+  - **quality**：0.5m/512m，LOD0 32m，collision_lods=1，mesh_block=32（即 261223.5 原档）；
+  - **legacy**：1m/768m，LOD0 48m，collision_lods=1，mesh_block=32（261223.4 旧画质）；
+  - 生成器 `voxel_size` 仍由节点 scale 同步，世界形状/植被落点/轨道半径不变；切换档位需要重启场景。
+- 加载遮罩（`script/loading_overlay.gd` + `main_scene.tscn`）：
+  - 启动时盖住流送过程；
+  - 等玩家落地且 FPS 连续超过 24 约 0.6s 后淡出，最多 35s 强制释放；
+  - 工具在截图/探针时会隐藏 CanvasLayer，不受遮罩影响。
+- 轨道 LOD 切换高度改为 `min(switch_altitude, 行星半径 + 当前档位世界视距)`；micro 约 3628m、balanced 约 3756m、quality 约 4012m、legacy 4050m。`flight_probe` 用同一公式停止请求近景地形块。
+- 新截图：`docs/render_compare/terrain_micro_ground.png`（默认 micro 档）、`loading_screen.png`；轨道 globe 图仍使用 `orbital_flight.png`。
+- 新文档：[性能与微体素LOD_2026-12-24.md](docs/性能与微体素LOD_2026-12-24.md)，包含实测、档位表、为什么还不能达到 John Lin 的引擎/渲染/资产原因。
+
+### 实测（DEBUG + 编辑器占用，1080p，FSR2 60%）
+
+- 默认 micro：落地约 **4.5s**，稳定约 **8.6s**，加载遮罩约 **10.4s** 结束；稳定约 **263 FPS**；数据块约 4,200（原来 18,532）。
+- balanced：落地约 5.4s，遮罩约 9.6s，稳定约 273 FPS。
+- legacy：约 6.4s 内落地，遮罩约 8.1s，稳定约 262 FPS，数据块约 5,800。
+- quality 仍是旧的重档（约 23s 稳定）；`--terrain-profile=quality` 才启用。
+- micro 的代价：视距约 128m、LOD0 约 8m；它更快、更近，但更“局部”。0.25m 仍是平滑 Transvoxel，不是立方微体素；高精度范围只有约 8m。
+
+### 已知限制
+
+- 启动仍需约 10s（遮罩后）；生成成本没消失。
+- 默认 micro 视距很短；想看更远用 balanced/legacy，但近景会变粗。
+- John Lin 的 Crystal Islands 是自定义体素光线追踪/路径追踪引擎；我们仍是 Godot + Voxel Tools + SDFGI，差距来自渲染架构和资产管线，不是单次调参。详见新文档。
+- 飞行测试工具仍不是正式玩法；轨道 globe 低面数/硬切。
 
 ---
 
