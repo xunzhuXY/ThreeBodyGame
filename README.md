@@ -3,13 +3,13 @@
 > 一个在 **Godot 4.6**（双精度构建 + Voxel Tools 模块）里开发的三体系统生存 / 演化原型。
 > 玩家降落在一颗体素行星上，在三颗恒星的混沌引力下求生：看轨道、等纪元、挖矿、建造、观测。
 
-**[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) · [体素植被系统](docs/植被系统_2026-12-23.md) · [更新日志](CHANGELOG.md)
+**[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) · [天空与全局光照](docs/天空与全局光照_2026-12-23.md) · [体素植被系统](docs/植被系统_2026-12-23.md) · [更新日志](CHANGELOG.md)
 
-当前版本：**`261223.2`**（2026-12-23）
+当前版本：**`261223.3`**（2026-12-23）
 
-![ThreeBody 体素森林](docs/render_compare/forest_quality.png)
+![ThreeBody 微体素森林与三太阳](docs/render_compare/forest_sky_sun.png)
 
-> 当前是开发中原型，不是完整成品：没有主菜单、存档、完整科技树和终局飞船流程；水面和行星大气尚未加入，体素植被已有第一版。
+> 当前是开发中原型，不是完整成品：没有主菜单、存档、完整科技树和终局飞船流程；水面尚未加入。行星天空/大气与 SDFGI 这一轮已经加入，植被体素缩到 0.25m；但地形本身仍是 1m 平滑 Transvoxel，离参考画面的微体素地面还有差距。
 
 ## 当前有什么
 
@@ -20,25 +20,29 @@
   - 自动 LOD、地形碰撞、挖 / 放；
   - 草地 / 岩石 / 沙地 / 雪地四套三平面材质，按海拔与坡度混合；
   - 重力方向跟随球心，玩家可在球面任意方向行走。
-- **体素植被（Blender 管线）**：5 种体素树、2 种灌木、2 种岩石、草丛和可染色的花；用 Blender 脚本生成 GLB，Godot 侧用 MultiMesh 分块流送，带顶点色、风摆、地面空地和树影。约 800–1000 棵树、1.3 万丛草、400 朵花（随种子和落点变化），详见 [体素植被系统](docs/植被系统_2026-12-23.md)。
+- **体素植被（Blender 管线）**：5 种体素树、2 种灌木、2 种岩石、草丛和可染色的花；用 Blender 脚本生成 GLB，Godot 侧用 MultiMesh 分块流送，带顶点色、风摆、地面空地和树影。树/灌木/岩石的体素网格为 **0.25m**；草改为细 3D 方柱草叶（截面约 2–6cm）。约 1000 棵树、1.7 万丛草、500 朵花（随种子和落点变化），详见 [体素植被系统](docs/植被系统_2026-12-23.md)。
 - **观测站**：自动选点生成；靠近后按 `F` 可推演未来 120 现实秒的纪元变化（不是“预言机”）。
 - **资源与建造**：资源点随机生成、拾取、30 秒原地重生；资源可兑换成 4m 方块建造出来。
 - **视觉与性能**（2026-12-23 改造）：
+  - 程序化天空/大气：按玩家径向方向翻转，三太阳白昼/夕阳/光晕、星空、本地地平线；星野使用原全景贴图。
+  - SDFGI（2 cascades / 0.5m / 96m）近似间接光；Godot 4.6 没有原生路径追踪，这是近似方案。
+  - 双精度构建 + SDFGI 需要把相机 `far` 控制在约 200000 以内（详见 [天空与全局光照](docs/天空与全局光照_2026-12-23.md)）；地图正交视角临时关闭 SDFGI。
+  - 0.25m 体素树/灌木/岩石、细 3D 草叶和更密的草地；仍无水面、无嵌套 LOD 树。
   - 三颗太阳不同色光照、ACES 色调映射、SSAO、Glow；
   - 远处 LOD 空白修复、LOD 接缝修复、启动等待碰撞、加载与运行性能优化；
   - 主光阴影改为 4096 贴图 / 2 splits / 400m，只让最强的一颗太阳投影；
-  - 默认 `FSR2 60%` 性能模式；植被与地形分批流送，落地后约 8–10 秒全部植被就绪。
+  - 默认 `FSR2 60%` 性能模式；植被与地形分批流送。.3 的 0.25m 树木、更密草和 SDFGI 让首次加载/流送比 .2 更重；当前截图验收默认等 18 秒，未单独做正式启动计时。
 - **地图相机**：按 `M` 切换角色 / 星系地图视角。
 
 ## 截图
 
-两张图来自不同的随机三体候选和不同角度，所以太阳数量与光照不同。
+两张图来自 seed=7 的同一落点：一张看天空/恒星，一张看近景草与树皮。输出均为 1920×1080，使用项目默认 FSR2 60%。
 
-| 原生 1080p · 两颗太阳 / 林间空地 | 原生 1080p · 橙色太阳 / 林冠 |
+| 天空、三太阳与 0.25m 树 | 近景草叶与地面 |
 |---|---|
-| ![两太阳下的体素森林](docs/render_compare/forest_quality.png) | ![林冠后的橙色太阳](docs/render_compare/forest_face_sun.png) |
+| ![三太阳与微体素森林](docs/render_compare/forest_sky_sun.png) | ![微体素草与树皮](docs/render_compare/forest_grass_hd.png) |
 
-地形阶段的截图（不含植被）仍保留在 [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) 中。
+更早的林间与地形阶段截图仍在 [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) 和 [植被系统](docs/植被系统_2026-12-23.md) 中。
 
 ## 运行环境
 
@@ -153,14 +157,15 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 
 ## 渲染、植被与性能（2026-12-23）
 
-地形/光影/LOD 的改造见 [渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，植被管线的细节见 [植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+地形/光影/LOD 的改造见 [渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空与 SDFGI 的细节见 [天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，植被管线的细节见 [植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
 
 本机（i9-14900HX + RTX 5070 Laptop，DEBUG 运行，1080p）的参考数据：
 
 - 开启 Environment 全局雾时约 6–9 FPS；关闭后恢复 60+ 区间，现用 shader 内距离雾替代。
-- 加入植被并降低阴影开销后，默认性能模式（内部 60% + FSR2）在植被流送完成后的稳定段超过 60 FPS 目标。一次冻结玩家、窗口聚焦的测试读数约 490 FPS（draw_calls≈213）；这个数会随恒星候选、窗口焦点和玩家移动大幅变化，不能当作基准。
-- 首次启动约 6 秒落地；植被约 8–10 秒分批就绪。地形/植被流送期间仍会出现 100–400ms 的帧时间尖峰。
-- 植被规模（seed=7 落点）：约 800–1000 棵树、60–90 个灌木、十余块岩石、1.3 万丛草、约 400 朵花；树块从 32m 增到 64m 后 draw_calls 从 700+ 降到约 213–275。
+- **261223.3** 默认性能模式（FSR2 60%）下，冻结机位截图实测约 180–220 FPS（天空 + SDFGI + 0.25m 植被）；数值会随恒星候选、窗口焦点和流送变化，不是严格基准。
+- 相机远裁剪面必须控制在约 200000 以内才能稳定使用 SDFGI；原来的 1e8/1e10 会在双精度构建 + SDFGI 下掉设备（[Godot #114677](https://github.com/godotengine/godot/issues/114677)）。
+- .2 时首次启动约 6 秒落地、植被约 8–10 秒就绪；.3 增加了 0.25m 树木、更密草和 SDFGI，首次加载/流送更重（截图验收默认等 18 秒），尚未单独计时。流送期间仍会出现 100–400ms 的帧时间尖峰。
+- 植被规模（seed=7 落点，**0.25m 体素**）：约 1013 棵树、88 个灌木、21 块岩石、1.77 万丛草、536 朵花。草密度 0.92，草格 0.90m；树块 64m、草块 16m。
 - 主光阴影改为 4096 贴图、2 splits、400m 距离、soft filter 2；草和花不投影。三颗太阳仍只让最强的一颗投阴影。
 - 原生 1080p 画质模式（`--scale=1.0`）在密集植被 + 全阴影下明显更重，建议游玩用默认 FSR2 60%，截图时再开原生。
 - LOD 远处原本全空；现在 LOD 5 级（`lod_distance=48`、`view_distance=768`）正常生成，细层在所有 LOD 采样，接缝已修。
@@ -173,6 +178,10 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 | 渲染分辨率 / 上采样 | `project.godot` → `rendering/scaling_3d/*` |
 | 视距 / LOD / mesh block | `scene/planet/planetvoxel.tscn`、`scene/charachter/player.tscn` |
 | 地形颜色、雪线、岩坡、纹理密度 | `scene/planet/terrain_material.tres` / `shader2.gdshader` |
+| 天空颜色、太阳光晕、星野/白昼 | `scene/planet/planet_sky.gdshader`；`scene/real_world.tscn` 的 SkyMaterial |
+| SDFGI 半径 / 精度 / bounce | `scene/real_world.tscn` 的 Environment → `sdfgi_*` |
+| SDFGI 相机远平面上限 | `scene/charachter/player.tscn`、`scene/real_world.tscn` 的 `far`（当前 200000） |
+| 地图视角的 SDFGI / 星空切换 | `script/cameraswitch.gd` |
 | 太阳亮度缩放 | `script/light.gd` → `energy_scale` |
 | 只让一颗太阳投阴影 | `script/real_world.gd` → `single_sun_shadow_caster` |
 | 主光阴影分辨率 / splits / 距离 | `project.godot` 的 directional shadow 设置；`scene/real_world.tscn` 的三盏灯 |
@@ -189,8 +198,8 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 # 运行期探针：加载真实主场景，打印地形/碰撞/FPS（seed 固定）
 & "<godot-4.6-voxel-double.exe>" --path . res://tools/runtime_probe.tscn -- --seconds=18 --terrain-seed=7
 
-# 固定机位截图（--scale=1.0 为原生画质；--face-sun 转向地平线上方最近的太阳）
-& "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=17 --surface-radius=3511 --pitch=0.04 --face-sun --showcase --terrain-seed=7 --scale=1.0 --out=res://docs/render_compare/forest_quality.png
+# 固定机位截图（--scale=1.0 为原生画质；不加则用项目默认 FSR2 60%）
+& "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=18 --timeout=55 --surface-radius=3511 --face-sun --showcase --terrain-seed=7 --out=res://docs/render_compare/forest_sky_sun.png
 
 # 重新生成地形贴图（需要 Python + numpy + Pillow）
 python tools/generate_terrain_textures.py
@@ -209,7 +218,7 @@ python tools/generate_terrain_textures.py
 1. **树/灌木/岩石没有碰撞**：玩家可以从树干和岩石里穿过去；资源点、观测站的射线也还没按物理层过滤，所以本轮没有直接给植被加碰撞。
 2. **植被 LOD / 远景**：树只在 128m、草只在 64m 内存在，没有低模树或 impostor 过渡；森林边缘可能突然消失。
 3. **水面**：反射 / SSR、浅深水色、岸线泡沫与波动。
-4. **行星天空与大气**：本地上方向天空 shader、云、体积光；当前黑色星空让背光森林偏暗，下一轮需要环境填充光。
+4. **微体素地面 / 真正路径追踪**：当前地形仍是 1m 平滑 Transvoxel；本轮试做过 0.25m 近景覆盖层，但拼缝、SDFGI 下侧壁发黑和约 1 秒的同步生成卡顿使它不适合作为正式功能，已撤下。下一步必须从地形分辨率/LOD 层重做，并考虑地形碰撞与植被落点同步。SDFGI 也只是路径追踪的近似，Godot 4.6 没有原生实时路径追踪。
 5. **一树块一物种**：64m 树块内是同一种树，森林会有明显的“同种成片”感；可以增加块内多物种或 LOD 分组。
 6. **地图视图**：目前没有独立 VoxelViewer，地图相机看到的地形范围受玩家 768m 视距限制；植被也只在玩家附近 128m 内。
 7. **完整玩法**：主菜单、存档、完整科技树、飞船终局、多周目局外成长。
@@ -234,8 +243,8 @@ python tools/generate_terrain_textures.py
 
 ThreeBody is a work-in-progress Godot 4.6 voxel survival prototype set in a chaotic three-star system. It requires a **custom Godot 4.6 build with double precision and the Voxel Tools module**; stock Godot does not include the voxel classes.
 
-Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. Current work (2026-12-23) added a first voxel vegetation pass: five tree variants, bushes, rocks, grass and flowers generated with a Blender script and streamed through MultiMesh chunks, with wind, tree shadows and a spawn clearing. Earlier in the day the terrain material/lighting pass fixed LOD generation, seams and load/runtime performance. FSR2 upscaling at 60% is enabled by default; see [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md) and [the vegetation write-up](docs/植被系统_2026-12-23.md).
+Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. The latest 2026-12-23 pass (version `261223.3`) adds a procedural planetary sky with local-up atmosphere, three-star sunset/sun glows, a star field, and SDFGI approximation; tree/bush/rock voxels are refined to 0.25 m, and grass was rebuilt as thin closed 3D voxel blades. The terrain itself is still a 1 m smooth Transvoxel surface; a near-field 0.25 m overlay prototype was tested but rejected for seams, SDFGI side-wall lighting and a ~1 s synchronous rebuild, and the next step is a proper terrain-resolution/LOD rework. SDFGI requires camera far to stay within roughly 200,000 on this double-precision build (see Godot issue #114677). FSR2 at 60% remains the default. See [the sky/GI write-up](docs/天空与全局光照_2026-12-23.md), [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md), and [the vegetation write-up](docs/植被系统_2026-12-23.md).
 
-Current version: `261223.2` (2026-12-23). Release notes are in [CHANGELOG.md](CHANGELOG.md).
+Current version: `261223.3` (2026-12-23). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 The project is Chinese-first: code comments and design docs are mostly in Chinese. Issues and pull requests are welcome.

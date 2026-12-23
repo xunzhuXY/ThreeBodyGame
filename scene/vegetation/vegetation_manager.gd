@@ -59,9 +59,9 @@ const FLOWER_MATERIAL := preload("res://scene/vegetation/flower_material.tres")
 @export_group("Grass / flowers")
 @export var grass_radius: float = 64.0
 @export var grass_chunk_size: float = 16.0
-@export var grass_cell_size: float = 0.95
-@export var grass_patch_threshold: float = -0.45
-@export var grass_density: float = 0.78
+@export var grass_cell_size: float = 0.90
+@export var grass_patch_threshold: float = -0.40
+@export var grass_density: float = 0.92
 @export var grass_scale_min: float = 0.75
 @export var grass_scale_max: float = 1.25
 @export var flower_chance: float = 0.03

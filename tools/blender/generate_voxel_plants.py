@@ -23,7 +23,7 @@ import sys
 from mathutils import Vector
 
 TAU = math.tau
-VOXEL = 0.5
+VOXEL = 0.25
 
 
 # ---------------------------------------------------------------------------
@@ -328,6 +328,55 @@ class MeshBuilder:
         self.faces.append((base, base + 1, base + 2))
         self.colors.extend([c0, c1, c2])
 
+    def quad_outward(self, p0, p1, p2, p3, c0, c1, c2, c3, outward):
+        """按 outward 自动校正四边形的绕序，避免盒子面朝里。"""
+        normal = (Vector(p1) - Vector(p0)).cross(Vector(p2) - Vector(p0))
+        if normal.dot(Vector(outward)) < 0.0:
+            p1, p3 = p3, p1
+            c1, c3 = c3, c1
+        self.quad(p0, p1, p2, p3, c0, c1, c2, c3)
+
+    def box(self, center_xy, size_x, size_y, z0, z1, color_bottom, color_top, include_bottom=False):
+        """竖直方柱：四个侧面 + 顶面；侧面按高度从 bottom 渐变到 top。"""
+        cx, cy = center_xy
+        hx = size_x * 0.5
+        hy = size_y * 0.5
+        cb = color_bottom
+        ct = color_top
+        # 侧面：每个侧面底边用 cb，顶边用 ct
+        self.quad_outward(
+            (cx + hx, cy - hy, z0), (cx + hx, cy + hy, z0),
+            (cx + hx, cy + hy, z1), (cx + hx, cy - hy, z1),
+            cb, cb, ct, ct, (1, 0, 0),
+        )
+        self.quad_outward(
+            (cx - hx, cy + hy, z0), (cx - hx, cy - hy, z0),
+            (cx - hx, cy - hy, z1), (cx - hx, cy + hy, z1),
+            cb, cb, ct, ct, (-1, 0, 0),
+        )
+        self.quad_outward(
+            (cx + hx, cy + hy, z0), (cx - hx, cy + hy, z0),
+            (cx - hx, cy + hy, z1), (cx + hx, cy + hy, z1),
+            cb, cb, ct, ct, (0, 1, 0),
+        )
+        self.quad_outward(
+            (cx - hx, cy - hy, z0), (cx + hx, cy - hy, z0),
+            (cx + hx, cy - hy, z1), (cx - hx, cy - hy, z1),
+            cb, cb, ct, ct, (0, -1, 0),
+        )
+        # 顶面
+        self.quad_outward(
+            (cx - hx, cy - hy, z1), (cx + hx, cy - hy, z1),
+            (cx + hx, cy + hy, z1), (cx - hx, cy + hy, z1),
+            ct, ct, ct, ct, (0, 0, 1),
+        )
+        if include_bottom:
+            self.quad_outward(
+                (cx - hx, cy - hy, z0), (cx - hx, cy + hy, z0),
+                (cx + hx, cy + hy, z0), (cx + hx, cy - hy, z0),
+                cb, cb, cb, cb, (0, 0, -1),
+            )
+
     def cube(self, center, size, color, alpha):
         c = (color[0], color[1], color[2], alpha)
         h = size * 0.5
@@ -356,60 +405,69 @@ class MeshBuilder:
             self.quad(c0, c1, c2, c3, c, c, c, c)
 
 
+GRASS_PALETTES = [
+    (C("#163010"), C("#2f501a"), C("#4a7024")),
+    (C("#1a3612"), C("#34571b"), C("#507526")),
+    (C("#1e3914"), C("#3a5e1f"), C("#547a29")),
+    (C("#1c3a13"), C("#365a1c"), C("#4c7024")),
+    (C("#223d15"), C("#406323"), C("#5b7d2d")),
+]
+
+
 def build_grass(seed=1):
+    """微体素草：每丛 10 根细方柱草叶，2 根带台阶，其余为单段细叶。
+
+    旧版平面片像纸；上一版 6 根粗方柱像绿色木桩。这里把草叶截面压细到
+    2~6cm，靠数量、层次和真实侧面法线表现体积，而不是靠单根粗柱。
+    """
     rng = random.Random(seed)
     mb = MeshBuilder()
-    dark = C("#183412")
-    mid = C("#284c1a")
-    light = C("#466d25")
-    count = 7
-    for i in range(count):
-        ang = TAU * i / count + rng.uniform(-0.35, 0.35)
-        base = Vector((rng.uniform(-0.16, 0.16), rng.uniform(-0.16, 0.16), 0.0))
-        height = rng.uniform(0.32, 0.64)
-        lean = Vector((math.cos(ang), math.sin(ang), 0.0)) * rng.uniform(0.04, 0.18)
-        tangent = Vector((-math.sin(ang), math.cos(ang), 0.0))
-        w0 = rng.uniform(0.035, 0.075)
-        w1 = w0 * 0.55
-        w2 = 0.012
-        p0 = base
-        p1 = base + Vector((0, 0, height * 0.55)) + lean * 0.35
-        p2 = base + Vector((0, 0, height)) + lean
-        for (a, wa, ca, b, wb, cb) in [
-            (p0, w0, dark, p1, w1, mid),
-            (p1, w1, mid, p2, w2, light),
-        ]:
-            mb.quad(
-                a - tangent * wa, a + tangent * wa,
-                b + tangent * wb, b - tangent * wb,
-                ca, ca, cb, cb,
-            )
+
+    # 2 根带台阶的叶 + 8 根单段细叶。
+    for i in range(10):
+        cx = rng.uniform(-0.16, 0.16)
+        cy = rng.uniform(-0.16, 0.16)
+        pal = GRASS_PALETTES[rng.randrange(len(GRASS_PALETTES))]
+
+        if i < 2:
+            # 下段：3~9cm 见方；上段再收窄并轻微错开，形成体素台阶。
+            base_h = rng.uniform(0.14, 0.26)
+            base_w = rng.uniform(0.06, 0.10)
+            base_d = rng.uniform(0.03, 0.045)
+            mb.box((cx, cy), base_w, base_d, 0.0, base_h, pal[0], pal[1])
+
+            off_ang = rng.uniform(0.0, TAU)
+            off_len = rng.uniform(0.025, 0.055)
+            top_cx = cx + math.cos(off_ang) * off_len
+            top_cy = cy + math.sin(off_ang) * off_len
+            top_w = rng.uniform(0.025, 0.05)
+            top_d = rng.uniform(0.02, 0.03)
+            top_h = rng.uniform(0.18, 0.40)
+            mb.box((top_cx, top_cy), top_w, top_d, base_h, base_h + top_h, pal[1], pal[2])
+        else:
+            # 单段细叶：宽 3~6cm，厚 2~3.5cm，高度变化拉大。
+            height = rng.uniform(0.20, 0.62)
+            width = rng.uniform(0.035, 0.065)
+            depth = rng.uniform(0.022, 0.035)
+            mb.box((cx, cy), width, depth, 0.0, height, pal[0], pal[2])
+
     return mb
 
 
 def build_flower(seed=2):
     rng = random.Random(seed)
     mb = MeshBuilder()
-    stem = C("#2f561c")
-    # 十字交叉的两片花茎
-    for ang in (0.0, math.pi * 0.5):
-        tangent = Vector((-math.sin(ang), math.cos(ang), 0.0))
-        base = Vector((0, 0, 0))
-        top = Vector((0, 0, 0.56))
-        mb.quad(
-            base - tangent * 0.025, base + tangent * 0.025,
-            top + tangent * 0.018, top - tangent * 0.018,
-            (stem[0], stem[1], stem[2], 0.0), (stem[0], stem[1], stem[2], 0.0),
-            (stem[0], stem[1], stem[2], 0.0), (stem[0], stem[1], stem[2], 0.0),
-        )
+    stem = C("#2f561c", 0.0)
+    # 花茎也做成 3D 细方柱，而不是十字平面。
+    mb.box((0.0, 0.0), 0.055, 0.055, 0.0, 0.56, stem, stem)
     # 体素花瓣：5 片灰色（Godot 侧用实例色染成黄/白/粉/蓝等）
     petal = (0.92, 0.92, 0.92, 1.0)
     for i in range(5):
         ang = TAU * i / 5.0 + 0.15
-        c = (math.cos(ang) * 0.16, math.sin(ang) * 0.16, 0.60)
-        mb.cube(c, 0.16, petal[:3], 1.0)
+        c = (math.cos(ang) * 0.14, math.sin(ang) * 0.14, 0.60)
+        mb.cube(c, 0.135, petal[:3], 1.0)
     # 花心，固定暖黄色，不参与实例染色
-    mb.cube((0.0, 0.0, 0.57), 0.13, (0.82, 0.56, 0.08), 0.0)
+    mb.cube((0.0, 0.0, 0.57), 0.11, (0.82, 0.56, 0.08), 0.0)
     return mb
 
 

@@ -17,6 +17,10 @@ var _low_sun := false
 var _showcase := false
 var _no_shadows := false
 var _no_ssao := false
+var _hide_stars := false
+var _no_vegetation := false
+var _no_terrain := false
+var _camera_far := 0.0
 var _render_scale := 0.0
 var _out_path := "user://shots/visual.png"
 var _timeout := 45.0
@@ -46,6 +50,14 @@ func _ready() -> void:
 			_no_shadows = true
 		elif arg == "--no-ssao":
 			_no_ssao = true
+		elif arg == "--no-stars":
+			_hide_stars = true
+		elif arg == "--no-vegetation":
+			_no_vegetation = true
+		elif arg == "--no-terrain":
+			_no_terrain = true
+		elif arg.begins_with("--far="):
+			_camera_far = float(arg.trim_prefix("--far="))
 		elif arg.begins_with("--scale="):
 			_render_scale = float(arg.trim_prefix("--scale="))
 
@@ -57,6 +69,19 @@ func _ready() -> void:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 		vp.scaling_3d_scale = _render_scale
 
+	if _hide_stars:
+		for path in ["real/Body/A/A", "real/Body/B/B", "real/Body/C/C"]:
+			var star_node := _main.get_node_or_null(path) as Node3D
+			if star_node != null:
+				star_node.visible = false
+	if _no_vegetation:
+		var veg := _main.get_node_or_null("real/Vegetation")
+		if veg != null:
+			veg.call_deferred("set_vegetation_enabled", false)
+	if _no_terrain:
+		var planet := _main.get_node_or_null("real/Body/Planet2") as Node3D
+		if planet != null:
+			planet.visible = false
 	if _no_ssao:
 		var world_env := _main.get_node_or_null("real/environment/WorldEnvironment") as WorldEnvironment
 		if world_env != null and world_env.environment != null:
@@ -95,6 +120,8 @@ func _ready() -> void:
 		_player.position = Vector3(_surface_radius - 3560.0, 0.0, 0.0)
 		_player.basis = Basis.looking_at(forward, up)
 		var cam := _player.get_node("Camera3D") as Camera3D
+		if _camera_far > 0.0:
+			cam.far = _camera_far
 		cam.rotation = Vector3(_pitch, 0, 0)
 		cam.make_current()
 		print("[capture] frozen camera -> ", _player.global_position)
