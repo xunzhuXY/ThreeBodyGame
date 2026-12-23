@@ -4,7 +4,47 @@
 > `yymmdd` 是发布日（年/月/日各两位），`n` 是当天的第几个对外版本（从 1 开始；同一天第二次更新用 `.2`，第二天重置为 `.1`）。
 >
 > 当前版本写在 `project.godot` 的 `application/config/version`，并同步到 README 和 Git tag。
-> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+
+---
+
+## [261223.5] - 2026-12-23
+
+第五版：把地形基础分辨率从 **1m 提到 0.5m**，增加**轨道高度切换的低面数全球 LOD**，并加入一个可操作的**飞行测试工具**，用来实际验证地面→大气→太空的球壳大气/轨道切换。0.5m 地形仍是平滑 Transvoxel，不是真正的微体素立方地面。
+
+### 新增 / 改动
+
+- 0.5m 基础地形：
+  - `VoxelLodTerrain2.scale = 0.5`；
+  - `sphere_generator.gd` 新增 `voxel_size`，噪声/半径/min-max 继续使用世界坐标，SDF 写入前除以 `voxel_size`；`terrain.gd` 同步节点 scale；
+  - `view_distance = 1024`（约 512m 世界）、`lod_distance/secondary = 64`（约 32m 世界 LOD0）、`lod_count = 5`、`mesh_block_size = 32`、`voxel_bounds` 扩到 `±8192`。
+  - 碰撞/落点在 seed=7 下验证：最终落地半径约 3509.9m，`on_floor=true`。
+- 轨道星球 LOD：
+  - 新增 `scene/planet/orbital_planet.gd`、`orbital_planet.gdshader`、`orbital_planet.tres`；
+  - 相机高度 > 4050m 时隐藏局部 `VoxelLodTerrain2`/`Vegetation`，显示由同一 SDF 生成的 256×128 低面数 globe；
+  - globe 使用草地/岩石/沙地/雪地贴图 + 宏观噪声，不带 Transvoxel CUSTOM0；无云/无法线贴图/无微体素细节；
+  - 生成一次约 0.36–1.5 秒；4050m 处是硬切。
+- 飞行测试：
+  - 新增 `tools/flight_probe.tscn` / `.gd`；鼠标视角、WASD、Space/Ctrl 径向升降、Shift 加速、Esc 退出；
+  - `--auto-flight` 自动沿径向升到约 4350m，并可 `--auto-shot` 保存截图；
+  - 主游戏正常流程没有飞行解锁、飞船控制、碰撞或再入。
+- 截图/文档：`docs/render_compare/terrain_05m_ground.png`、`orbital_flight.png`；新文档 `docs/地形分辨率与轨道LOD_2026-12-23.md`。
+
+### 实测 / 性能
+
+- 0.5m 地形稳定后约 **218 FPS**（DEBUG + 编辑器占用，默认 FSR2 60%，0.5m 地形 + 0.25m 植被 + SDFGI）。
+- 首次加载明显退步：约 **17 秒**落地、约 **23 秒**稳定；加载期间 FPS 个位数、`process_ms` 数百毫秒。
+- 轨道相机下约 490–620 FPS，但局部地形块很少，不能当正式轨道性能基准。
+- `runtime_probe` 数据约 18,340 data blocks / 228 mesh blocks（0.4 约 5,600 / 80）。
+- 回退基线：`261223.4` 的 1m 地形。
+
+### 已知限制
+
+- 0.5m 仍是平滑 Transvoxel；真正的微体素立方地面/0.25m 未做。
+- 0.5m 首次加载比 1m 重很多，视距约 512m。
+- 轨道 globe 是低面数近似；4050m 处硬切；无微体素、云层或行星圆盘前的大气薄雾。
+- 飞行仅是开发测试工具，不是科技树/正式玩法；没有飞船碰撞/再入/轨道力学。
+- 植被 LOD/碰撞、水面、云/体积光仍未做；SDFGI 仍需相机 far ≤ 约 200000。
 
 ---
 

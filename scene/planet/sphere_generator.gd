@@ -16,6 +16,10 @@ const AIR_FILL := 100.0
 const EARLY_OUT_MARGIN := 2.0
 
 @export var radius: float = 50.0
+# 一个体素在世界上占多少米。VoxelLodTerrain 节点被缩放时，必须由 terrain.gd
+# 同步成节点 scale；生成器内部仍在世界空间评估噪声和 SDF，最后再除以它得到
+# 体素单位 SDF，这样缩放节点只改变分辨率，不改变地形形状。
+@export var voxel_size: float = 1.0
 @export var seed: int = 0
 
 @export var layers: Array[NoiseLayer] = []
@@ -73,13 +77,14 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 	var size: Vector3i = buffer.get_size()
 	var step := 1 << lod
 
-	# 区块半径范围：用于内部/外部早退。origin 是 LOD0 坐标。
-	var bmin := Vector3(origin)
+	# 区块半径范围：用于内部/外部早退。origin/size 是体素坐标，先换到世界坐标。
+	var vs := maxf(voxel_size, 0.0001)
+	var bmin := Vector3(origin) * vs
 	var bmax := Vector3(
 		origin.x + (size.x - 1) * step,
 		origin.y + (size.y - 1) * step,
 		origin.z + (size.z - 1) * step
-	)
+	) * vs
 	var nearest := Vector3(
 		clampf(0.0, bmin.x, bmax.x),
 		clampf(0.0, bmin.y, bmax.y),
@@ -132,11 +137,11 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 
 	# z / x 外循环，y 内循环；世界坐标只算一次。
 	for x in size.x:
-		var world_x := float(origin.x + (x << lod))
+		var world_x := float(origin.x + (x << lod)) * vs
 		for z in size.z:
-			var world_z := float(origin.z + (z << lod))
+			var world_z := float(origin.z + (z << lod)) * vs
 			for y in size.y:
-				var world_y := float(origin.y + (y << lod))
+				var world_y := float(origin.y + (y << lod)) * vs
 				var r := sqrt(world_x * world_x + world_y * world_y + world_z * world_z)
 
 				var target_dist := radius
@@ -164,7 +169,8 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 							add_noise *= clampf(1.0 - absf(r - target_dist) / 5.0, 0.0, 1.0)
 						target_dist += add_noise
 
-				buffer.set_voxel_f(r - target_dist, x, y, z, SDF_CHANNEL)
+				# SDF 存成体素单位；缩放节点后仍能在同一世界表面位置过零。
+				buffer.set_voxel_f((r - target_dist) / vs, x, y, z, SDF_CHANNEL)
 
 
 ## 供植被/物件放置使用：沿方向迭代求 LOD0 地表半径。

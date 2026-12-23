@@ -82,6 +82,9 @@ func _ready() -> void:
 		var planet := _main.get_node_or_null("real/Body/Planet2") as Node3D
 		if planet != null:
 			planet.visible = false
+		var voxel_terrain := _main.get_node_or_null("real/Body/Planet2/VoxelLodTerrain2") as Node3D
+		if voxel_terrain != null:
+			voxel_terrain.visible = false
 	if _no_ssao:
 		var world_env := _main.get_node_or_null("real/environment/WorldEnvironment") as WorldEnvironment
 		if world_env != null and world_env.environment != null:

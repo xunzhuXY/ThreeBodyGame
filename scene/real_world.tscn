@@ -14,6 +14,7 @@
 [ext_resource type="Script" uid="uid://c62ekuaaybbi6" path="res://script/resource_manager.gd" id="11_shw0y"]
 [ext_resource type="Script" uid="uid://bx0e3oarc5gc3" path="res://script/observatory.gd" id="12_mwdog"]
 [ext_resource type="Script" uid="uid://boun4ldvttxok" path="res://scene/vegetation/vegetation_manager.gd" id="14_vegetation"]
+[ext_resource type="Script" path="res://scene/planet/orbital_planet.gd" id="16_orbital"]
 
 [sub_resource type="ShaderMaterial" id="SkyMaterial_planet"]
 shader = ExtResource("13_sky")
@@ -147,4 +148,8 @@ script = ExtResource("12_mwdog")
 
 [node name="Vegetation" type="Node3D" parent="."]
 script = ExtResource("14_vegetation")
+debug_log = true
+
+[node name="OrbitalPlanet" type="Node3D" parent="."]
+script = ExtResource("16_orbital")
 debug_log = true
