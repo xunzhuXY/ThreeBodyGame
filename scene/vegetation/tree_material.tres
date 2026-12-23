@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://scene/vegetation/tree.gdshader" id="1_tree"]
+
+[resource]
+shader = ExtResource("1_tree")
+shader_parameter/wind_strength = 0.14
+shader_parameter/wind_speed = 1.1
+shader_parameter/leaf_backlight = 0.14

@@ -1,0 +1,34 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+// 草/花茎共用的双面风摆材质。
+// COLOR.rgb 来自体素草叶的顶点色；INSTANCE_CUSTOM.rgb 是每丛颜色变化，
+// INSTANCE_CUSTOM.a 是相位。风摆按局部高度渐进，根部不动。
+uniform float wind_strength : hint_range(0.0, 1.0) = 0.20;
+uniform float wind_speed : hint_range(0.0, 5.0) = 1.5;
+uniform float blade_height : hint_range(0.1, 2.0) = 0.62;
+
+varying vec3 v_tint;
+varying vec3 v_instance_up;
+
+void vertex() {
+	v_tint = INSTANCE_CUSTOM.rgb;
+	v_instance_up = normalize((MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float phase = dot(world_pos, vec3(0.17, 0.09, 0.13)) + INSTANCE_CUSTOM.a;
+	float t = TIME * wind_speed;
+	float bend = smoothstep(0.0, blade_height, VERTEX.y);
+	float sway = sin(t + phase) + 0.35 * sin(t * 2.2 + phase * 1.4);
+	VERTEX.x += sway * wind_strength * bend;
+	VERTEX.z += cos(t * 0.75 + phase * 0.6) * wind_strength * 0.6 * bend;
+}
+
+void fragment() {
+	// 草叶很薄；双面渲染时用实例上方向作为统一法线，避免背面被翻成朝下。
+	vec3 up_view = normalize((VIEW_MATRIX * vec4(v_instance_up, 0.0)).xyz);
+	NORMAL = up_view;
+	ALBEDO = COLOR.rgb * v_tint;
+	ROUGHNESS = 0.86;
+	SPECULAR = 0.12;
+	BACKLIGHT = COLOR.rgb * v_tint * 0.10;
+}

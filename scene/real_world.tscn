@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" uid="uid://cagf71olfdq45" path="res://scene/charachter/player.tscn" id="7_ohbbx"]
 [ext_resource type="Script" uid="uid://c62ekuaaybbi6" path="res://script/resource_manager.gd" id="11_shw0y"]
 [ext_resource type="Script" uid="uid://bx0e3oarc5gc3" path="res://script/observatory.gd" id="12_mwdog"]
+[ext_resource type="Script" uid="uid://boun4ldvttxok" path="res://scene/vegetation/vegetation_manager.gd" id="14_vegetation"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_mwdog"]
 panorama = ExtResource("2_shw0y")
@@ -62,22 +63,28 @@ environment = SubResource("Environment_50h3t")
 transform = Transform3D(0.17192910027940908, 0, -0.985109326154774, 0, 1, 0, 0.985109326154774, 0, 0.17192910027940908, -169.50280279279335, 0, 0)
 light_color = Color(1, 1, 0.89411765, 1)
 shadow_enabled = true
-directional_shadow_max_distance = 1600.0
-directional_shadow_pancake_size = 1600.0
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.25
+directional_shadow_max_distance = 400.0
+directional_shadow_pancake_size = 400.0
 script = ExtResource("2_ohbbx")
 
 [node name="Blight" type="DirectionalLight3D" parent="environment" unique_id=550944849]
 light_color = Color(0.8666667, 1, 1, 1)
 shadow_enabled = false
-directional_shadow_max_distance = 1600.0
-directional_shadow_pancake_size = 1600.0
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.25
+directional_shadow_max_distance = 400.0
+directional_shadow_pancake_size = 400.0
 script = ExtResource("2_ohbbx")
 
 [node name="Clight" type="DirectionalLight3D" parent="environment" unique_id=885185647]
 light_color = Color(0.9999996, 0.8755144, 0.7332049, 1)
 shadow_enabled = false
-directional_shadow_max_distance = 1600.0
-directional_shadow_pancake_size = 1600.0
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.25
+directional_shadow_max_distance = 400.0
+directional_shadow_pancake_size = 400.0
 script = ExtResource("2_ohbbx")
 
 [node name="Mapcamera" type="Camera3D" parent="." unique_id=461834288]
@@ -118,3 +125,7 @@ script = ExtResource("7_etn8w")
 
 [node name="Observatory" type="Node3D" parent="." unique_id=922330583]
 script = ExtResource("12_mwdog")
+
+[node name="Vegetation" type="Node3D" parent="."]
+script = ExtResource("14_vegetation")
+debug_log = true

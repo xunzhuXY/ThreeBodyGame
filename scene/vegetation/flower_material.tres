@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://scene/vegetation/flower.gdshader" id="1_flower"]
+
+[resource]
+shader = ExtResource("1_flower")
+shader_parameter/wind_strength = 0.15
+shader_parameter/wind_speed = 1.5
+shader_parameter/flower_height = 0.6

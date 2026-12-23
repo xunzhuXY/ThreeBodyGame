@@ -4,7 +4,45 @@
 > `yymmdd` 是发布日（年/月/日各两位），`n` 是当天的第几个对外版本（从 1 开始；同一天第二次更新用 `.2`，第二天重置为 `.1`）。
 >
 > 当前版本写在 `project.godot` 的 `application/config/version`，并同步到 README 和 Git tag。
-> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，本轮渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)。
+> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+
+---
+
+## [261223.2] - 2026-12-23
+
+第二版：加入第一版**体素植被**（Blender 生成的树/灌木/岩石/草/花 + MultiMesh 流送），并修复上一版遗留在 `project.godot` 里的 FSR2 配置问题。
+
+### 新增
+
+- Blender 5.x 植被生成脚本 `tools/blender/generate_voxel_plants.py`，输出 11 个 GLB：
+  - 5 种树：橡树 A/B、高大橡树、松树 A/B；
+  - 2 种灌木、2 种岩石；
+  - 草（7 片草叶一丛）和可染色花（5 片花瓣 + 花心）。
+- `scene/vegetation/vegetation_manager.gd`：
+  - 草块 16m / 草丛半径 64m，树块 64m / 树半径 128m；
+  - 解析地表采样（不依赖物理射线），64m 树块 + 16m 草块；
+  - 森林噪声、坡向过滤、出生点 12m 空地、玩家周围 2.5m 清理；
+  - 每帧 4ms 的分块加载预算，离开范围的块自动释放。
+- `scene/vegetation/{tree,grass,flower}.gdshader` 与对应 `*_material.tres`：
+  - 顶点色、MultiMesh 实例色/相位、渐进风摆、叶片背光；
+  - 草叶双面法线修正，避免背面黑色三角形。
+- `scene/planet/sphere_generator.gd` 新增 `sample_surface_radius()` / `sample_surface_position()` / `sample_surface_normal()`，供植被放置与流送使用。
+- `docs/植被系统_2026-12-23.md`、README 植被章节、最终林间截图 `docs/render_compare/forest_quality.png` / `forest_face_sun.png`。
+
+### 修复
+
+- 修复 `project.godot` 中两行被当作键解析的损坏配置，以及缺失的 `scaling_3d/mode=2`：现在默认设置真正启用 FSR2 60%。
+- 修复植被/模型朝向：`Basis(up, yaw)` 只会绕径向旋转、模型的 Y 轴并未对齐径向，导致树和草侧躺；现在使用 `Basis.looking_at(tangent, up) * Basis(Vector3.UP, yaw)`。
+- 修复草叶双面渲染的暗面：在 fragment 中统一使用实例上方向法线，消除大片黑色三角形。
+
+### 性能 / 调整
+
+- 树块 32m → 64m：树影 pass draw call 从 700+ 降到约 213–275（冻结玩家测试）。
+- 主光阴影从 8192 / 4 splits / 1600m / soft filter 3 降为 4096 / 2 splits / 400m / soft filter 2；仍然只让最强的太阳投影。
+- 草和花不投影；树、灌木、岩石投影。
+- 默认 FSR2 60% 下，地形 + 植被流送完成后，本机冻结玩家测试稳定段超过 60 FPS（一次读数约 490 FPS；不是可复现基准）。
+- 首次启动约 6s 落地，植被约 8–10s 分批就绪；流送期间仍会出现 100–400ms 帧时间尖峰。
+- 本轮没有给树加碰撞；资源/观测站射线尚未按物理层过滤。
 
 ---
 

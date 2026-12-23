@@ -165,3 +165,65 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 						target_dist += add_noise
 
 				buffer.set_voxel_f(r - target_dist, x, y, z, SDF_CHANNEL)
+
+
+## 供植被/物件放置使用：沿方向迭代求 LOD0 地表半径。
+## 只复用上面的同一套噪声层，不包含洞穴，不做体素采样；
+## 迭代到噪声梯度收敛（本工程噪声的梯度远小于 1），与近处可视表面一致。
+func sample_surface_radius(direction: Vector3) -> float:
+	_ensure_noise_ready()
+	var d := direction.normalized()
+	var r := radius
+	for _iteration in 4:
+		var world_x := d.x * r
+		var world_y := d.y * r
+		var world_z := d.z * r
+		var target_dist := radius
+		for i in layers.size():
+			var layer: NoiseLayer = layers[i]
+			if layer.is_cave:
+				continue
+			if r < layer.min_radius or r > layer.max_radius:
+				continue
+			var n := noise_instances[i].get_noise_3d(
+				world_x * layer.frequency,
+				world_y * layer.frequency,
+				world_z * layer.frequency
+			)
+			var add_noise := n * layer.amplitude
+			if layer.only_on_surface:
+				add_noise *= clampf(1.0 - absf(r - target_dist) / 5.0, 0.0, 1.0)
+			target_dist += add_noise
+		var next_r := clampf(target_dist, radius - _max_offset, radius + _max_offset)
+		if absf(next_r - r) < 0.0005:
+			return next_r
+		r = next_r
+	return r
+
+
+## 返回 direction 处的地表位置（半径向量）。
+func sample_surface_position(direction: Vector3) -> Vector3:
+	var d := direction.normalized()
+	return d * sample_surface_radius(d)
+
+
+## 返回 direction 处的近似地表法线，用于植被坡向判断。
+func sample_surface_normal(direction: Vector3, angular_step: float = 0.0008) -> Vector3:
+	var up := direction.normalized()
+	var helper := Vector3.UP
+	if absf(up.dot(helper)) > 0.95:
+		helper = Vector3.RIGHT
+	var tangent_a := up.cross(helper).normalized()
+	var tangent_b := up.cross(tangent_a).normalized()
+	var dir_a := (up + tangent_a * angular_step).normalized()
+	var dir_b := (up + tangent_b * angular_step).normalized()
+	var p0 := up * sample_surface_radius(up)
+	var p1 := dir_a * sample_surface_radius(dir_a)
+	var p2 := dir_b * sample_surface_radius(dir_b)
+	var n := (p1 - p0).cross(p2 - p0)
+	if n.length_squared() < 1.0e-12:
+		return up
+	n = n.normalized()
+	if n.dot(up) < 0.0:
+		n = -n
+	return n
