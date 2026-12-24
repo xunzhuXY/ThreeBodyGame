@@ -19,6 +19,8 @@ uniform float ambient_fill = 0.12;
 uniform vec3 haze_color = vec3(0.42, 0.56, 0.74);
 uniform float haze_distance = 320.0;
 uniform float haze_strength = 0.45;
+// 近景 blocky 只画到这个距离；更远处由平滑远处地形层接手。
+uniform float max_draw_distance = 32.0;
 
 varying vec3 v_world_pos;
 
@@ -47,6 +49,9 @@ void fragment() {
 
 	vec3 view_pos = (VIEW_MATRIX * vec4(v_world_pos, 1.0)).xyz;
 	float camera_distance = length(view_pos);
+	if (max_draw_distance > 0.0 && camera_distance > max_draw_distance) {
+		discard;
+	}
 	float haze = (1.0 - exp(-max(camera_distance - 60.0, 0.0) / haze_distance)) * haze_strength;
 	albedo = mix(albedo, haze_color, clamp(haze, 0.0, 0.82));
 

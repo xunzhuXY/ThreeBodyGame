@@ -3,6 +3,8 @@
 [ext_resource type="Material" uid="uid://cxd7b3uswgot6" path="res://scene/planet/terrain_material.tres" id="2_h3q6t"]
 [ext_resource type="Script" uid="uid://cxmm2k677qwn7" path="res://scene/planet/terrain.gd" id="4_rkwqg"]
 [ext_resource type="VoxelGeneratorScript" uid="uid://5akao5qqi38o" path="res://scene/planet/GeneratorScript.tres" id="4_yojbj"]
+[ext_resource type="VoxelGeneratorScript" path="res://scene/planet/GeneratorScriptFar.tres" id="5_far"]
+[ext_resource type="Script" path="res://scene/planet/far_terrain.gd" id="6_far_script"]
 
 [sub_resource type="VoxelMesherTransvoxel" id="VoxelMesherTransvoxel_rkwqg"]
 texturing_mode = 1
@@ -15,12 +17,12 @@ generator = ExtResource("4_yojbj")
 mesher = SubResource("VoxelMesherTransvoxel_rkwqg")
 cast_shadow = 1
 render_layers_mask = 31
-view_distance = 1024
+view_distance = 512
 voxel_bounds = AABB(-32768, -32768, -32768, 65536, 65536, 65536)
-lod_distance = 32.0
+lod_distance = 24.0
 lod_count = 6
 lod_fade_duration = 0.2
-secondary_lod_distance = 32.0
+secondary_lod_distance = 24.0
 material = ExtResource("2_h3q6t")
 normalmap_enabled = false
 normalmap_use_gpu = false
@@ -31,3 +33,25 @@ mesh_block_size = 128
 threaded_update_enabled = true
 run_stream_in_editor = false
 script = ExtResource("4_rkwqg")
+
+[node name="VoxelLodTerrainFar" type="VoxelLodTerrain" parent="."]
+scale = Vector3(2, 2, 2)
+generator = ExtResource("5_far")
+mesher = SubResource("VoxelMesherTransvoxel_rkwqg")
+cast_shadow = 1
+view_distance = 256
+voxel_bounds = AABB(-2048, -2048, -2048, 4096, 4096, 4096)
+lod_distance = 24.0
+lod_count = 5
+lod_fade_duration = 0.2
+secondary_lod_distance = 24.0
+material = ExtResource("2_h3q6t")
+normalmap_enabled = false
+normalmap_use_gpu = false
+collision_layer = 255
+collision_mask = 255
+collision_lod_count = 4
+mesh_block_size = 32
+threaded_update_enabled = true
+run_stream_in_editor = false
+script = ExtResource("6_far_script")

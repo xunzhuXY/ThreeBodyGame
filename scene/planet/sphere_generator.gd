@@ -29,8 +29,10 @@ const EARLY_OUT_MARGIN := 2.0
 # 体素单位 SDF，这样缩放节点只改变分辨率，不改变地形形状。
 @export var voxel_size: float = 1.0
 @export var seed: int = 0
-# 仅在 --terrain-blocky 试验里额外输出 TYPE 通道；平滑默认不会多写一个通道。
+# 默认 blocky 时只输出 TYPE（立方体网格不需要 SDF）；平滑回退才输出 SDF。
 @export var blocky_output: bool = false
+# 远处平滑 LOD 层用的生成器资源：即使默认是 blocky，也强制输出 SDF。
+@export var smooth_only: bool = false
 
 @export var layers: Array[NoiseLayer] = []
 @export var ZNlayers: Array[ZN_NoiseLayer] = []
@@ -43,18 +45,17 @@ var _max_offset := 0.0
 
 func _init() -> void:
 	_mutex = Mutex.new()
-	# 默认 blocky；--terrain-smooth 的平滑回退不输出 TYPE 通道。
-	blocky_output = true
+	# 默认 blocky；--terrain-smooth 的平滑回退 / 远处 smooth 层输出 SDF。
+	blocky_output = not smooth_only
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--terrain-smooth":
 			blocky_output = false
 
 
 func _get_used_channels_mask() -> int:
-	var mask := 1 << SDF_CHANNEL
 	if blocky_output:
-		mask |= 1 << TYPE_CHANNEL
-	return mask
+		return 1 << TYPE_CHANNEL
+	return 1 << SDF_CHANNEL
 
 
 func _ensure_noise_ready() -> void:
@@ -117,14 +118,16 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 
 	var margin := _max_offset + EARLY_OUT_MARGIN
 	if max_radius + margin < radius:
-		buffer.fill_f(SOLID_FILL, SDF_CHANNEL)
 		if blocky_output:
 			buffer.fill(1, TYPE_CHANNEL)
+		else:
+			buffer.fill_f(SOLID_FILL, SDF_CHANNEL)
 		return
 	if min_radius - margin > radius:
-		buffer.fill_f(AIR_FILL, SDF_CHANNEL)
 		if blocky_output:
 			buffer.fill(0, TYPE_CHANNEL)
+		else:
+			buffer.fill_f(AIR_FILL, SDF_CHANNEL)
 		return
 
 	var layer_count := layers.size()
@@ -193,7 +196,6 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 
 				# SDF 存成体素单位；缩放节点后仍能在同一世界表面位置过零。
 				var sdf := (r - target_dist) / vs
-				buffer.set_voxel_f(sdf, x, y, z, SDF_CHANNEL)
 				if blocky_output:
 					var type_id := 0
 					if sdf < 0.0:
@@ -207,6 +209,8 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 						else:
 							type_id = BLOCKY_GRASS
 					buffer.set_voxel(type_id, x, y, z, TYPE_CHANNEL)
+				else:
+					buffer.set_voxel_f(sdf, x, y, z, SDF_CHANNEL)
 
 
 ## 供植被/物件放置使用：沿方向迭代求 LOD0 地表半径。

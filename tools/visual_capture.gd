@@ -20,6 +20,7 @@ var _no_ssao := false
 var _hide_stars := false
 var _no_vegetation := false
 var _no_terrain := false
+var _far_only := false
 var _camera_far := 0.0
 var _render_scale := 0.0
 var _out_path := "user://shots/visual.png"
@@ -56,6 +57,8 @@ func _ready() -> void:
 			_no_vegetation = true
 		elif arg == "--no-terrain":
 			_no_terrain = true
+		elif arg == "--far-only":
+			_far_only = true
 		elif arg.begins_with("--far="):
 			_camera_far = float(arg.trim_prefix("--far="))
 		elif arg.begins_with("--scale="):
@@ -85,6 +88,10 @@ func _ready() -> void:
 		var voxel_terrain := _main.get_node_or_null("real/Body/Planet2/VoxelLodTerrain2") as Node3D
 		if voxel_terrain != null:
 			voxel_terrain.visible = false
+	if _far_only:
+		var near_terrain := _main.get_node_or_null("real/Body/Planet2/VoxelLodTerrain2") as Node3D
+		if near_terrain != null:
+			near_terrain.visible = false
 	if _no_ssao:
 		var world_env := _main.get_node_or_null("real/environment/WorldEnvironment") as WorldEnvironment
 		if world_env != null and world_env.environment != null:

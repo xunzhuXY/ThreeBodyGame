@@ -11,6 +11,7 @@ extends Node3D
 # 控制、轨道/再入状态和 LOD 切换做成正式系统。
 
 @export var terrain_path: NodePath = ^"../Body/Planet2/VoxelLodTerrain2"
+@export var far_terrain_path: NodePath = ^"../Body/Planet2/VoxelLodTerrainFar"
 @export var vegetation_path: NodePath = ^"../Vegetation"
 # 最高切换高度。实际切换还会受当前地形视距限制：
 # effective = min(switch_altitude, 行星半径 + 当前世界视距)。
@@ -22,6 +23,7 @@ extends Node3D
 @export var debug_log := true
 
 var _terrain: VoxelLodTerrain
+var _far_terrain: VoxelLodTerrain
 var _generator
 var _vegetation: Node3D
 var _globe: MeshInstance3D
@@ -47,6 +49,7 @@ func _process(_delta: float) -> void:
 		if _generator == null:
 			return
 		_vegetation = get_node_or_null(vegetation_path) as Node3D
+		_far_terrain = get_node_or_null(far_terrain_path) as VoxelLodTerrain
 
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -64,6 +67,8 @@ func _process(_delta: float) -> void:
 		_globe.visible = orbital
 	if _terrain != null:
 		_terrain.visible = not orbital
+	if _far_terrain != null:
+		_far_terrain.visible = not orbital
 	if _vegetation != null:
 		_vegetation.visible = not orbital
 	if debug_log:
