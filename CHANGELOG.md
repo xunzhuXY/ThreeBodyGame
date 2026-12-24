@@ -8,6 +8,40 @@
 
 ---
 
+## [261224.12] - 2026-12-24
+
+NMS 视觉第二轮：统一 NMS 色板、给植被加 detail+normal 贴图、做远景树 LOD。
+
+### 改动
+
+- 地形色板（`tools/generate_terrain_textures.py`）：草改为翡翠/青绿，岩石改为板岩蓝，沙改为暖琥珀，雪改为浅青白；
+- `shader2.gdshader`：草地 `SPECULAR` 0.35→0.16、`grass_roughness` 0.82→0.90，雾色偏青蓝；减轻低太阳角度草地发白；
+- 新增 `tools/generate_vegetation_textures.py`，生成 `bark/leaf/rock` 的 detail+normal 贴图；
+- `tree.gdshader` 改用世界空间三平面投影采样 + 手写三平面法线重建；`tree_material.tres` 和新的 `rock_material.tres` 分别用于树/灌木与岩石；`vegetation_manager.gd` 给岩石换用 `ROCK_MATERIAL`；
+- 草叶：`GRASS_PALETTE` 稍压暗、草材质亮度 0.78–1.12→0.70–1.00、法线向上混合 0.55→0.78、镜面/背光降低；
+- 远树 LOD：
+  - `tree_radius` 128m→**256m**，`tree_far_distance=160m`；
+  - 5 个 `_far.glb`（3 个低边叶团、无枝杈，约 97–103 面；近树 421–651 面）；
+  - 远处树块换远树网格并关闭树影；
+- 缓存版本仍 **v12**（地形数据未变，无需重建）。
+
+### 实测
+
+- seed=7，预热 v12：加载约 **4.0s**，稳定约 **300–320 FPS**，近景数据/网格块约 4,279/80，远景 816/20；
+- 树 2,715、灌木 304、岩石 62、草 17,695、花 536；
+- 树块约 188；远树资源加载数 5；
+- 新的默认截图 `terrain_smooth_default.png` 显示新色板/贴图/远树。
+
+### 取舍/未完成
+
+- 远树 LOD 按 64m 树块阈值切换，无淡变/billboard，可能整块 pop；
+- 草/花/灌木/岩石没有单独远景 LOD；草/花无贴图；
+- 法线是三平面近似重建而非正式 UV/切线烘焙；
+- 低太阳角度下草地仍可能偏亮；
+- 没有任何地形缓存格式变化；旧的 `.11` 缓存仍可用。
+
+---
+
 ## [261224.11] - 2026-12-24
 
 方向切换：放弃继续追 John Lin/体素 LOD，默认回到平滑地表，并整体换成 No Man's Sky 方向的平滑植被。

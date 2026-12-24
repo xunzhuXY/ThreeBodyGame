@@ -18,6 +18,14 @@ const TREE_SCENE_PATHS := [
 	"res://assets/vegetation/tree_pine_a.glb",
 	"res://assets/vegetation/tree_pine_b.glb",
 ]
+# 远处树 LOD：同物种但只有 3 个叶团、6 边椭球，约 100 面；只负责 160–256m 的森林轮廓。
+const TREE_FAR_SCENE_PATHS := [
+	"res://assets/vegetation/tree_oak_a_far.glb",
+	"res://assets/vegetation/tree_oak_b_far.glb",
+	"res://assets/vegetation/tree_oak_tall_a_far.glb",
+	"res://assets/vegetation/tree_pine_a_far.glb",
+	"res://assets/vegetation/tree_pine_b_far.glb",
+]
 const BUSH_SCENE_PATHS := [
 	"res://assets/vegetation/bush_a.glb",
 	"res://assets/vegetation/bush_b.glb",
@@ -30,6 +38,7 @@ const GRASS_SCENE_PATH := "res://assets/vegetation/grass_tuft.glb"
 const FLOWER_SCENE_PATH := "res://assets/vegetation/flower.glb"
 
 const TREE_MATERIAL := preload("res://scene/vegetation/tree_material.tres")
+const ROCK_MATERIAL := preload("res://scene/vegetation/rock_material.tres")
 const GRASS_MATERIAL := preload("res://scene/vegetation/grass_material.tres")
 const FLOWER_MATERIAL := preload("res://scene/vegetation/flower_material.tres")
 
@@ -39,7 +48,8 @@ const FLOWER_MATERIAL := preload("res://scene/vegetation/flower_material.tres")
 @export var debug_log: bool = false
 
 @export_group("Trees / rocks")
-@export var tree_radius: float = 128.0
+@export var tree_radius: float = 256.0
+@export var tree_far_distance: float = 160.0
 # 树块用 64m：块内树共用同一种树的 MultiMesh，块越大 draw call 越少，
 # 对林冠阴影 pass 的收益尤其大（32m 时阴影 pass 会把 draw call 推到 700+）。
 @export var tree_chunk_size: float = 64.0
@@ -77,6 +87,7 @@ var generator
 var _player: Node3D
 
 var _tree_meshes: Array[Mesh] = []
+var _tree_far_meshes: Array[Mesh] = []
 var _bush_meshes: Array[Mesh] = []
 var _rock_meshes: Array[Mesh] = []
 var _grass_mesh: Mesh
@@ -234,6 +245,11 @@ func _load_assets() -> void:
 		var m := _load_mesh_from_scene(path)
 		if m != null:
 			_tree_meshes.append(m)
+	_tree_far_meshes.clear()
+	for path in TREE_FAR_SCENE_PATHS:
+		var fm := _load_mesh_from_scene(path)
+		if fm != null:
+			_tree_far_meshes.append(fm)
 	_bush_meshes.clear()
 	for path in BUSH_SCENE_PATHS:
 		var m := _load_mesh_from_scene(path)
@@ -247,8 +263,8 @@ func _load_assets() -> void:
 	_grass_mesh = _load_mesh_from_scene(GRASS_SCENE_PATH)
 	_flower_mesh = _load_mesh_from_scene(FLOWER_SCENE_PATH)
 	if debug_log:
-		print("[vegetation] meshes: trees=%d bushes=%d rocks=%d grass=%s flower=%s" % [
-			_tree_meshes.size(), _bush_meshes.size(), _rock_meshes.size(),
+		print("[vegetation] meshes: trees=%d far_trees=%d bushes=%d rocks=%d grass=%s flower=%s" % [
+			_tree_meshes.size(), _tree_far_meshes.size(), _bush_meshes.size(), _rock_meshes.size(),
 			str(_grass_mesh != null), str(_flower_mesh != null)])
 
 
@@ -484,7 +500,12 @@ func _build_tree_chunk(key: Vector3i):
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _hash_key(key, 7001)
 
-	var tree_mesh := _tree_meshes[_hash_key(key, 7003) % _tree_meshes.size()]
+	var player_pos := _player.global_position
+	var tree_index := _hash_key(key, 7003) % _tree_meshes.size()
+	var tree_far: bool = (frame["center"] as Vector3).distance_to(player_pos) > tree_far_distance and not _tree_far_meshes.is_empty()
+	var tree_mesh: Mesh = _tree_meshes[tree_index]
+	if tree_far:
+		tree_mesh = _tree_far_meshes[tree_index % _tree_far_meshes.size()]
 	var bush_mesh := _bush_meshes[_hash_key(key, 7007) % _bush_meshes.size()] if not _bush_meshes.is_empty() else null
 	var rock_mesh := _rock_meshes[_hash_key(key, 7011) % _rock_meshes.size()] if not _rock_meshes.is_empty() else null
 
@@ -498,7 +519,6 @@ func _build_tree_chunk(key: Vector3i):
 	var cell := tree_cell_size
 	var extent := tree_chunk_size * 0.85
 	var steps := int(floor(extent / cell))
-	var player_pos := _player.global_position
 
 	for gx in range(-steps, steps + 1):
 		for gy in range(-steps, steps + 1):
@@ -561,11 +581,11 @@ func _build_tree_chunk(key: Vector3i):
 	var chunk := Node3D.new()
 	chunk.name = "TreeChunk_%d_%d_%d" % [key.x, key.y, key.z]
 	if not tree_transforms.is_empty():
-		chunk.add_child(_make_multimesh(tree_mesh, tree_transforms, tree_custom, TREE_MATERIAL, "Trees", true))
+		chunk.add_child(_make_multimesh(tree_mesh, tree_transforms, tree_custom, TREE_MATERIAL, "Trees", not tree_far))
 	if not bush_transforms.is_empty():
 		chunk.add_child(_make_multimesh(bush_mesh, bush_transforms, bush_custom, TREE_MATERIAL, "Bushes", true))
 	if not rock_transforms.is_empty():
-		chunk.add_child(_make_multimesh(rock_mesh, rock_transforms, rock_custom, TREE_MATERIAL, "Rocks", true))
+		chunk.add_child(_make_multimesh(rock_mesh, rock_transforms, rock_custom, ROCK_MATERIAL, "Rocks", true))
 	return chunk
 
 
@@ -615,7 +635,7 @@ func _build_grass_chunk(key: Vector3i):
 			var basis := _upright_basis(up, yaw) * tilt
 			basis = basis.scaled(Vector3.ONE * s)
 			var phase := rng.randf_range(0.0, TAU)
-			var brightness := rng.randf_range(0.78, 1.12)
+			var brightness := rng.randf_range(0.70, 1.00)
 			var warmth := rng.randf_range(0.86, 1.12)
 			grass_transforms.append(Transform3D(basis, pos - up * 0.02))
 			grass_custom.append(Color(brightness * warmth, brightness, brightness * 0.82, phase))

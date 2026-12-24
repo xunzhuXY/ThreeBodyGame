@@ -27,11 +27,11 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb * v_tint;
-	ROUGHNESS = 0.86;
-	SPECULAR = 0.12;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.04;
 	// 草叶背面透光，但不要变成自发光的荧光棒。
-	BACKLIGHT = COLOR.rgb * v_tint * 0.20;
-	EMISSION = COLOR.rgb * v_tint * 0.020;
+	BACKLIGHT = COLOR.rgb * v_tint * 0.06;
+	EMISSION = COLOR.rgb * v_tint * 0.008;
 	vec3 up_view = normalize((VIEW_MATRIX * vec4(v_up_world, 0.0)).xyz);
 	NORMAL = normalize(mix(NORMAL, up_view, normal_up_blend));
 }

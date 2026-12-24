@@ -6,4 +6,5 @@
 shader = ExtResource("1_grass")
 shader_parameter/wind_strength = 0.2
 shader_parameter/wind_speed = 1.5
-shader_parameter/blade_height = 0.62
+shader_parameter/blade_height = 0.72
+shader_parameter/normal_up_blend = 0.78

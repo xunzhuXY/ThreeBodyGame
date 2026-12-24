@@ -92,18 +92,18 @@ def make_grass(rng: np.random.Generator) -> tuple[Image.Image, Image.Image]:
     # 避免同一块草地纹理平铺时出现“棋盘格”。
     t = np.clip(0.5 + 0.16 * low + 0.12 * mid, 0.0, 1.0)
     base = mix(
-        np.broadcast_to(rgb("#1f3d16"), (SIZE, SIZE, 3)),
-        np.broadcast_to(rgb("#3d6324"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#12352a"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#235c46"), (SIZE, SIZE, 3)),
         t,
     )
-    base = mix(base, np.broadcast_to(rgb("#6f8f35"), (SIZE, SIZE, 3)), 0.65 * smoothstep(0.0, 1.4, 0.65 * fine + 0.35 * mottle))
-    base = mix(base, np.broadcast_to(rgb("#8d9742"), (SIZE, SIZE, 3)), 0.28 * smoothstep(0.4, 1.6, fine + 0.4 * mid))
-    # 稀疏的小花/亮叶；比之前更淡、更少，避免远景变成噪点。
+    base = mix(base, np.broadcast_to(rgb("#3a8d68"), (SIZE, SIZE, 3)), 0.65 * smoothstep(0.0, 1.4, 0.65 * fine + 0.35 * mottle))
+    base = mix(base, np.broadcast_to(rgb("#5eb779"), (SIZE, SIZE, 3)), 0.28 * smoothstep(0.4, 1.6, fine + 0.4 * mid))
+    # 稀疏的亮色孢子/亮叶；避免远景变成噪点。
     fleck = (periodic_noise(SIZE, rng, 0.15) > 0.92) & (grain > 0.15)
-    base[fleck] = base[fleck] * 0.55 + rgb("#b4ae5b") * 0.45
+    base[fleck] = base[fleck] * 0.55 + rgb("#c8e074") * 0.45
     # 低频暗色草丛斑块，幅度压低。
     roots = smoothstep(0.55, 1.0, 0.55 * low + 0.45 * mottle)
-    base = mix(base, np.broadcast_to(rgb("#14270f"), (SIZE, SIZE, 3)), 0.18 * roots)
+    base = mix(base, np.broadcast_to(rgb("#091e18"), (SIZE, SIZE, 3)), 0.18 * roots)
 
     save_rgb(base, "grass_albedo.png")
     normal = normal_from_height(height, 3.5)
@@ -124,13 +124,13 @@ def make_rock(rng: np.random.Generator) -> tuple[Image.Image, Image.Image]:
 
     height = 0.35 * mid + 0.25 * fine + 0.20 * grain + 0.12 * ridge + 0.08 * ridge2
     base = mix(
-        np.broadcast_to(rgb("#393631"), (SIZE, SIZE, 3)),
-        np.broadcast_to(rgb("#6b6359"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#252f43"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#4e607b"), (SIZE, SIZE, 3)),
         smoothstep(-0.8, 0.9, 0.45 * low + 0.35 * mid + 0.20 * strata),
     )
-    base = mix(base, np.broadcast_to(rgb("#8a8173"), (SIZE, SIZE, 3)), 0.55 * smoothstep(0.1, 1.4, fine + 0.5 * ridge2))
+    base = mix(base, np.broadcast_to(rgb("#91a6bd"), (SIZE, SIZE, 3)), 0.55 * smoothstep(0.1, 1.4, fine + 0.5 * ridge2))
     cracks = smoothstep(0.78, 0.97, ridge) * smoothstep(-0.2, 0.6, ridge2)
-    base = mix(base, np.broadcast_to(rgb("#1d1c19"), (SIZE, SIZE, 3)), 0.65 * cracks)
+    base = mix(base, np.broadcast_to(rgb("#0d1624"), (SIZE, SIZE, 3)), 0.65 * cracks)
     # Subtle warm/cool banding.
     base *= (0.93 + 0.07 * strata)[..., None]
     base += (grain * 0.025)[..., None]
@@ -148,11 +148,11 @@ def make_sand(rng: np.random.Generator) -> tuple[Image.Image, Image.Image]:
 
     height = 0.40 * mid + 0.35 * fine + 0.25 * grain
     base = mix(
-        np.broadcast_to(rgb("#8e7654"), (SIZE, SIZE, 3)),
-        np.broadcast_to(rgb("#c7a97d"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#8a5d37"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#d1a05d"), (SIZE, SIZE, 3)),
         smoothstep(-0.9, 1.0, 0.55 * low + 0.45 * mid),
     )
-    base = mix(base, np.broadcast_to(rgb("#e3c796"), (SIZE, SIZE, 3)), 0.45 * smoothstep(0.1, 1.3, fine + 0.25 * grain))
+    base = mix(base, np.broadcast_to(rgb("#f4ce86"), (SIZE, SIZE, 3)), 0.45 * smoothstep(0.1, 1.3, fine + 0.25 * grain))
     base += (grain * 0.028)[..., None]
     save_rgb(base, "sand_albedo.png")
     normal = normal_from_height(height, 3.2)
@@ -168,11 +168,11 @@ def make_snow(rng: np.random.Generator) -> tuple[Image.Image, Image.Image]:
 
     height = 0.30 * mid + 0.35 * fine + 0.35 * grain
     base = mix(
-        np.broadcast_to(rgb("#aebfd0"), (SIZE, SIZE, 3)),
-        np.broadcast_to(rgb("#e3ebf1"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#9bcbd6"), (SIZE, SIZE, 3)),
+        np.broadcast_to(rgb("#d9efeb"), (SIZE, SIZE, 3)),
         smoothstep(-0.8, 0.9, 0.55 * low + 0.45 * mid),
     )
-    base = mix(base, np.broadcast_to(rgb("#f6f8fa"), (SIZE, SIZE, 3)), 0.55 * smoothstep(0.0, 1.2, fine + 0.3 * grain))
+    base = mix(base, np.broadcast_to(rgb("#fbf8e9"), (SIZE, SIZE, 3)), 0.55 * smoothstep(0.0, 1.2, fine + 0.3 * grain))
     sparkle = (periodic_noise(SIZE, rng, 0.25) > 0.82) & (grain > 0.1)
     base[sparkle] = np.minimum(base[sparkle] + 0.08, 1.0)
     save_rgb(base, "snow_albedo.png")

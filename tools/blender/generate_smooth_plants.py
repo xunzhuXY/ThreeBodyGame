@@ -55,7 +55,7 @@ BUSH_TEAL = [
     C("#2db29c"), C("#49d3b6"), C("#248f87"), C("#78e4ca"), C("#1d777c"),
 ]
 GRASS_PALETTE = [
-    C("#55ba49"), C("#70cf57"), C("#3ca35e"), C("#88dd67"), C("#2c8b55"),
+    C("#3e9e3e"), C("#56b64a"), C("#2d8751"), C("#69c15a"), C("#247447"),
 ]
 TRUNK = [
     C("#3a2d27", 0.0), C("#4a3830", 0.0), C("#5b4639", 0.0),
@@ -217,7 +217,7 @@ class MeshBuilder:
 # plants
 # ---------------------------------------------------------------------------
 
-def build_oak(seed, variant=0, tall=False):
+def build_oak(seed, variant=0, tall=False, far=False):
     rng = random.Random(seed + variant * 7919)
     mb = MeshBuilder()
     palette = [OAK_GREEN, OAK_GOLD, TALL_TEAL][variant % 3]
@@ -230,29 +230,32 @@ def build_oak(seed, variant=0, tall=False):
         Vector((rng.uniform(-0.30, 0.30), rng.uniform(-0.30, 0.30), trunk_h)),
     ]
     mb.tube(points, [base_r * 1.55, base_r, base_r * 0.82, base_r * 0.55],
-            TRUNK, rng, sides=9, base_color=TRUNK[rng.randrange(len(TRUNK))])
+            TRUNK, rng, sides=5 if far else 9,
+            base_color=TRUNK[rng.randrange(len(TRUNK))])
 
     canopy_z = 9.4 if tall else 6.9
     spread = 2.3 if tall else 2.9
     cluster_r = 1.65 if tall else 2.0
     clusters = [(Vector((0.0, 0.0, canopy_z + 0.5)), Vector((2.2, 2.2, 1.55)))]
-    count = 6 if tall else 7
+    count = 3 if far else (6 if tall else 7)
     for i in range(count):
         ang = TAU * i / count + rng.uniform(-0.28, 0.28)
         rad = rng.uniform(spread * 0.45, spread)
         c = Vector((math.cos(ang) * rad, math.sin(ang) * rad, canopy_z + rng.uniform(-0.9, 1.2)))
         rr = cluster_r * rng.uniform(0.78, 1.08)
         clusters.append((c, Vector((rr, rr, rr * rng.uniform(0.72, 0.95)))))
-        mb.tube([Vector((0.0, 0.0, trunk_h - 0.8)), c],
-                [0.13, 0.06], TRUNK, rng, sides=6,
-                base_color=TRUNK[rng.randrange(len(TRUNK))])
+        if not far:
+            mb.tube([Vector((0.0, 0.0, trunk_h - 0.8)), c],
+                    [0.13, 0.06], TRUNK, rng, sides=6,
+                    base_color=TRUNK[rng.randrange(len(TRUNK))])
     for c, r in clusters:
-        mb.ellipsoid(c, r, palette, rng, alpha=1.0, segments=12, rings=5,
+        mb.ellipsoid(c, r, palette, rng, alpha=1.0,
+                     segments=6 if far else 12, rings=3 if far else 5,
                      color_scale=1.04)
     return mb
 
 
-def build_pine(seed, variant=0):
+def build_pine(seed, variant=0, far=False):
     rng = random.Random(seed + variant * 104729)
     mb = MeshBuilder()
     palette = PINE_VIOLET if variant % 2 else PINE_BLUE
@@ -262,17 +265,20 @@ def build_pine(seed, variant=0):
         Vector((0.04, 0.0, 0.9)),
         Vector((0.0, 0.0, trunk_h * 0.55)),
         Vector((0.0, 0.0, trunk_h)),
-    ], [0.72, 0.54, 0.36, 0.20], TRUNK, rng, sides=9,
+    ], [0.72, 0.54, 0.36, 0.20], TRUNK, rng, sides=5 if far else 9,
         base_color=TRUNK[rng.randrange(len(TRUNK))])
-    tiers = 6
+    tiers = 3 if far else 6
     for i in range(tiers):
         t = i / float(tiers - 1)
         z = 3.1 + t * 6.6
         radius = 3.0 * (1.0 - t) + 0.55
         mb.ellipsoid(Vector((0.0, 0.0, z)), Vector((radius, radius, 0.92 + 0.18 * (1.0 - t))),
-                     palette, rng, alpha=1.0, segments=14, rings=4, color_scale=1.04)
+                     palette, rng, alpha=1.0,
+                     segments=7 if far else 14, rings=3 if far else 4,
+                     color_scale=1.04)
     mb.ellipsoid(Vector((0.0, 0.0, 10.35)), Vector((0.75, 0.75, 1.0)),
-                 palette, rng, alpha=1.0, segments=10, rings=4)
+                 palette, rng, alpha=1.0,
+                 segments=5 if far else 10, rings=3 if far else 4)
     return mb
 
 
@@ -416,6 +422,14 @@ def main():
         ("rock_b", lambda: build_rock(909, 1)),
     ]
     for name, fn in builders:
+        export_asset(name, fn(), out_dir)
+    for name, fn in [
+        ("tree_oak_a_far", lambda: build_oak(101, 0, far=True)),
+        ("tree_oak_b_far", lambda: build_oak(202, 1, far=True)),
+        ("tree_oak_tall_a_far", lambda: build_oak(303, 2, tall=True, far=True)),
+        ("tree_pine_a_far", lambda: build_pine(404, 0, far=True)),
+        ("tree_pine_b_far", lambda: build_pine(505, 1, far=True)),
+    ]:
         export_asset(name, fn(), out_dir)
     export_asset("grass_tuft", build_grass(11), out_dir)
     export_asset("flower", build_flower(13), out_dir)

@@ -200,7 +200,7 @@ void fragment() {
 
 	ALBEDO = albedo;
 	ROUGHNESS = grass_roughness * biome.x + rock_roughness * biome.y + sand_roughness * biome.z + snow_roughness * biome.w;
-	SPECULAR = 0.35 * biome.x + 0.30 * biome.y + 0.25 * biome.z + 0.50 * biome.w;
+	SPECULAR = 0.16 * biome.x + 0.24 * biome.y + 0.20 * biome.z + 0.40 * biome.w;
 	METALLIC = 0.0;
 	// 轻微让陡坡的间接光更暗，补充 SSAO 在远景里的层次。
 	AO = clamp(1.0 - ambient_occlusion * 0.55 * smoothstep(rock_slope_start, rock_slope_end, slope), 0.0, 1.0);
