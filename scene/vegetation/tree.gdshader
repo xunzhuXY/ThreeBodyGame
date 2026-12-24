@@ -24,7 +24,9 @@ void vertex() {
 void fragment() {
 	float shade = mix(0.86, 1.14, v_instance_shade);
 	ALBEDO = COLOR.rgb * shade;
-	ROUGHNESS = mix(0.92, 0.80, COLOR.a);
-	SPECULAR = 0.16;
+	ROUGHNESS = mix(0.88, 0.74, COLOR.a);
+	SPECULAR = 0.20;
 	BACKLIGHT = COLOR.rgb * shade * leaf_backlight * COLOR.a;
+	// 无主星方向照度不足时，让近处叶团保留一点自发光，接近 NMS 的荧光植物。
+	EMISSION = COLOR.rgb * 0.028 * COLOR.a;
 }

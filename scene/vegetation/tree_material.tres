@@ -6,4 +6,4 @@
 shader = ExtResource("1_tree")
 shader_parameter/wind_strength = 0.14
 shader_parameter/wind_speed = 1.1
-shader_parameter/leaf_backlight = 0.14
+shader_parameter/leaf_backlight = 0.24

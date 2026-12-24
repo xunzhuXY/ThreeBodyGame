@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // 微体素草叶：封闭 3D 方柱草叶，保留真实侧面法线。
 // 细叶侧面的法线本身没问题，但整片草会一半亮一半黑；这里把法线向
@@ -30,7 +30,8 @@ void fragment() {
 	ROUGHNESS = 0.86;
 	SPECULAR = 0.12;
 	// 草叶背面透光，但不要变成自发光的荧光棒。
-	BACKLIGHT = COLOR.rgb * v_tint * 0.14;
+	BACKLIGHT = COLOR.rgb * v_tint * 0.20;
+	EMISSION = COLOR.rgb * v_tint * 0.020;
 	vec3 up_view = normalize((VIEW_MATRIX * vec4(v_up_world, 0.0)).xyz);
 	NORMAL = normalize(mix(NORMAL, up_view, normal_up_blend));
 }

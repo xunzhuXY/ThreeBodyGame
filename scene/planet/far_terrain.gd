@@ -9,19 +9,14 @@ extends VoxelLodTerrain
 
 const CACHE_DIR := "user://terrain_cache"
 const PREWARM_DIR := "res://assets/terrain_cache"
-const CACHE_VERSION := "v10"
+const CACHE_VERSION := "v12"
 
 @export var main_terrain_path: NodePath = ^"../VoxelLodTerrain2"
 @export var debug_log := true
 
 
 func _ready() -> void:
-	# 平滑回退已经有完整 smooth 地形，不再叠一层远景。
-	var args := OS.get_cmdline_user_args()
-	if args.has("--terrain-smooth"):
-		visible = false
-		process_mode = Node.PROCESS_MODE_DISABLED
-		return
+	# 平滑地表和方块地表都叠这层远景；由 2m 平滑地形负责 128m 之外的视距。
 	var gen := get_generator()
 	if gen != null and gen.get("voxel_size") != null:
 		gen.set("voxel_size", absf(scale.x))

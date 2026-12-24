@@ -24,7 +24,8 @@ void fragment() {
 	float petal = COLOR.a;
 	vec3 petal_col = COLOR.rgb * v_tint;
 	ALBEDO = mix(COLOR.rgb, petal_col, petal);
-	ROUGHNESS = 0.82;
-	SPECULAR = 0.18;
-	BACKLIGHT = petal_col * 0.12;
+	ROUGHNESS = 0.74;
+	SPECULAR = 0.22;
+	BACKLIGHT = petal_col * 0.16;
+	EMISSION = petal_col * 0.075 * petal;
 }

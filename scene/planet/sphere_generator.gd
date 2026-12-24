@@ -45,10 +45,12 @@ var _max_offset := 0.0
 
 func _init() -> void:
 	_mutex = Mutex.new()
-	# 默认 blocky；--terrain-smooth 的平滑回退 / 远处 smooth 层输出 SDF。
-	blocky_output = not smooth_only
+	# 默认平滑地表：只输出 SDF；只有显式 --terrain-blocky 才输出 TYPE。
+	blocky_output = false
 	for arg in OS.get_cmdline_user_args():
-		if arg == "--terrain-smooth":
+		if arg == "--terrain-blocky" and not smooth_only:
+			blocky_output = true
+		elif arg == "--terrain-smooth":
 			blocky_output = false
 
 

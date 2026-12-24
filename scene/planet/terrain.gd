@@ -1,15 +1,15 @@
 @tool
 extends VoxelLodTerrain
 
-# 地形画质档。默认是 0.125m blocky ultra：近景完整绘制 96m，96m 外由
-# VoxelLodTerrainFar 的 2m 平滑 LOD（512m 视距）接手。世界种子和体素数据
-# 会持久化，默认 seed=7 的预热缓存随包提供。
+# 地形画质档。当前默认是 0.25m 平滑 micro（No Man's Sky 方向的平滑地表）：
+# 近景 0.25m、128m 视距，128m 外由 VoxelLodTerrainFar 的 2m 平滑远景接手。
+# 世界种子和体素数据会持久化，默认 seed=7 的预热缓存随包提供。
 #   --terrain-profile=balanced  0.5m，约 256m 视距
 #   --terrain-profile=quality   0.5m，约 512m 视距（加载较慢）
 #   --terrain-profile=legacy    1m，约 768m 视距（261223.4 的旧画质）
 # 地形分辨率/视距是全局流送成本，切换档位需要重启场景，不能只改一个 uniform。
 #
-# 平滑回退：--terrain-smooth。兼容旧参数：--terrain-blocky。
+# --terrain-blocky 仍保留为可选实验；--terrain-smooth 是兼容旧命令的开关。
 
 const WORLD_HALF_EXTENT := 4096.0
 const LOD_COUNT := 5
@@ -27,7 +27,7 @@ const DEFAULT_WORLD_SEED := 7
 const CACHE_DIR := "user://terrain_cache"
 const PREWARM_DIR := "res://assets/terrain_cache"
 # 改变生成器/图层/体素格式时加一，旧缓存自动停止使用。
-const CACHE_VERSION := "v10"
+const CACHE_VERSION := "v12"
 
 func _ready():
 	# 261224.3 起，默认是 0.125m blocky ultra（Teardown 方向）。
@@ -36,7 +36,7 @@ func _ready():
 	var profile := ""
 	var cli_seed := -1
 	var new_seed := false
-	var blocky := true
+	var blocky := false
 	var smooth_requested := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--terrain-profile="):
@@ -52,7 +52,7 @@ func _ready():
 			blocky = true
 	var terrain_seed := _resolve_world_seed(cli_seed, new_seed)
 	if profile == "":
-		profile = "micro" if smooth_requested else "ultra"
+		profile = "ultra" if blocky else "micro"
 	_apply_profile(profile)
 	print("[terrain] profile=%s voxel=%.2fm view=%.0fm lod0=%.0fm collision_lods=%d blocky=%s" % [
 		profile if profile != "" else _current_profile_name(),
