@@ -436,5 +436,286 @@ def main():
     print("[smooth_plants] done")
 
 
+# ---------------------------------------------------------------------------
+# NMS v2: umbrella / fan / palm / tiered silhouettes
+# ---------------------------------------------------------------------------
+
+def _lobe(mb, yaw, center_r, z, length, width, thick, palette, rng,
+          far=False, puff=False, seg=None, rings=None, jitter=0.07):
+    c = Vector((math.cos(yaw) * center_r, math.sin(yaw) * center_r, z))
+    mb.ellipsoid(c, Vector((length, width, thick)), palette, rng,
+                 alpha=1.0,
+                 segments=(5 if far else 9) if seg is None else seg,
+                 rings=(2 if far else 3) if rings is None else rings,
+                 yaw=yaw, jitter=jitter, color_scale=1.04)
+    if puff and not far:
+        d = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        pc = c + d * (length * 0.68) + Vector((0.0, 0.0, -0.05))
+        mb.ellipsoid(pc, Vector((length * 0.38, width * 0.90, thick * 1.55)),
+                     palette, rng, alpha=1.0, segments=7, rings=2,
+                     yaw=yaw, jitter=0.10, color_scale=1.07)
+
+
+def _umbrella_tree(seed, variant=0, tall=False, gold=False, far=False):
+    rng = random.Random(seed + variant * 7919)
+    mb = MeshBuilder()
+    palette = TALL_TEAL if tall else (OAK_GOLD if gold else OAK_GREEN)
+    trunk_h = 8.7 if tall else 5.4
+    base_r = 0.58 if tall else 0.62
+    lean_x = rng.uniform(-0.55, 0.55)
+    lean_y = rng.uniform(-0.55, 0.55)
+    points = [
+        Vector((0.0, 0.0, -0.55)),
+        Vector((0.04, 0.0, 0.8)),
+        Vector((lean_x * 0.25, lean_y * 0.25, trunk_h * 0.50)),
+        Vector((lean_x * 0.75, lean_y * 0.75, trunk_h * 0.84)),
+        Vector((lean_x, lean_y, trunk_h + 0.35)),
+    ]
+    mb.tube(points, [base_r * 1.65, base_r, base_r * 0.80, base_r * 0.55, base_r * 0.32],
+            TRUNK, rng, sides=5 if far else 8,
+            base_color=TRUNK[rng.randrange(len(TRUNK))])
+    top_z = trunk_h + 0.3
+    if tall:
+        tiers = [
+            (top_z - 2.55, 6, 1.15, 1.85, 0.50, 0.18),
+            (top_z - 1.25, 5, 1.00, 1.62, 0.46, 0.17),
+            (top_z - 0.05, 4, 0.86, 1.38, 0.42, 0.16),
+        ]
+        if far:
+            tiers = [(top_z - 2.4, 4, 1.05, 1.80, 0.50, 0.18),
+                     (top_z - 0.9, 3, 0.9, 1.55, 0.46, 0.17)]
+    elif gold:
+        tiers = [(top_z + 0.2, 7, 1.1, 2.05, 0.54, 0.19),
+                 (top_z - 0.95, 5, 1.0, 1.70, 0.50, 0.18)]
+        if far:
+            tiers = [(top_z + 0.1, 5, 1.1, 2.0, 0.52, 0.18),
+                     (top_z - 0.9, 3, 1.0, 1.65, 0.48, 0.17)]
+    else:
+        tiers = [(top_z + 0.15, 8, 1.15, 1.98, 0.56, 0.20),
+                 (top_z - 0.95, 5, 1.02, 1.62, 0.50, 0.18)]
+        if far:
+            tiers = [(top_z + 0.1, 5, 1.1, 2.0, 0.55, 0.20),
+                     (top_z - 0.85, 3, 1.0, 1.65, 0.50, 0.18)]
+    for tier_i, (tz, count, radial, length, width, thick) in enumerate(tiers):
+        for i in range(count):
+            yaw = TAU * i / count + rng.uniform(-0.22, 0.22) + tier_i * 0.31
+            rr = radial * rng.uniform(0.82, 1.12)
+            ll = length * rng.uniform(0.84, 1.14)
+            z = tz + rng.uniform(-0.14, 0.14) - 0.16 * (ll / max(length, 0.01))
+            _lobe(mb, yaw, rr, z, ll, width * rng.uniform(0.9, 1.1),
+                  thick * rng.uniform(0.88, 1.15), palette, rng, far=far,
+                  puff=(i % 2 == 0 or tier_i == 0), jitter=0.085)
+            if not far:
+                # raised radial rib/underside leaves the silhouette less like a plain blob
+                rib_z = z - 0.13
+                mb.ellipsoid(Vector((math.cos(yaw) * (rr + ll * 0.25), math.sin(yaw) * (rr + ll * 0.25), rib_z)),
+                             Vector((ll * 0.72, width * 0.30, thick * 0.72)),
+                             palette, rng, alpha=1.0, segments=6, rings=2,
+                             yaw=yaw, jitter=0.06, color_scale=0.88)
+            if not far and i < 3:
+                start = Vector((lean_x * 0.70, lean_y * 0.70, trunk_h * 0.75 - tier_i * 0.55))
+                end = Vector((math.cos(yaw) * rr * 0.72, math.sin(yaw) * rr * 0.72,
+                              tz - 0.12))
+                mb.tube([start, end], [0.13 if i == 0 else 0.09, 0.045], TRUNK, rng,
+                        sides=6, base_color=TRUNK[rng.randrange(len(TRUNK))])
+    # central crown bulb
+    mb.ellipsoid(Vector((lean_x, lean_y, top_z + 0.18)), Vector((0.78, 0.78, 0.62)),
+                 palette, rng, alpha=1.0,
+                 segments=7 if far else 10, rings=2 if far else 3, jitter=0.08)
+    return mb
+
+
+def build_oak(seed, variant=0, tall=False, far=False):
+    if tall:
+        return _umbrella_tree(seed, variant, tall=True, far=far)
+    return _umbrella_tree(seed, variant, tall=False, gold=(variant % 2 == 1), far=far)
+
+
+def _palm_tree(seed, variant=0, far=False):
+    rng = random.Random(seed + variant * 104729)
+    mb = MeshBuilder()
+    palette = PINE_BLUE
+    trunk_h = 8.6
+    lean_x = rng.uniform(-0.35, 0.35)
+    lean_y = rng.uniform(-0.35, 0.35)
+    points = [Vector((0.0, 0.0, -0.55)), Vector((0.04, 0.0, 0.8)),
+              Vector((lean_x * 0.4, lean_y * 0.4, trunk_h * 0.55)),
+              Vector((lean_x, lean_y, trunk_h))]
+    mb.tube(points, [0.82, 0.58, 0.37, 0.22], TRUNK, rng,
+            sides=5 if far else 8, base_color=TRUNK[rng.randrange(len(TRUNK))])
+    crown_z = trunk_h - 0.05
+    layers = [(crown_z, 8 if not far else 4, 2.35, 0.17, 0.0),
+              (crown_z - 0.65, 4 if not far else 2, 1.75, 0.22, 0.45)]
+    for layer_i, (lz, count, length, droop, phase) in enumerate(layers):
+        for i in range(count):
+            yaw = TAU * i / count + rng.uniform(-0.18, 0.18) + phase
+            segs = 2 if far else 3
+            for j in range(segs):
+                t = (j + 0.5) / segs
+                radial = 0.30 + t * (length * 1.25)
+                z = lz - droop * (t + 0.15) - 0.26 * t * t
+                ll = length * (0.62 if j == 0 else (0.50 if j == 1 else 0.34))
+                _lobe(mb, yaw, radial, z, ll, 0.37 if j == 0 else 0.31,
+                      0.17 if j == 0 else 0.13, palette, rng, far=far,
+                      seg=5 if far else 7, rings=2 if far else 3,
+                      jitter=0.075)
+            if not far:
+                tip = Vector((math.cos(yaw) * (length * 1.45), math.sin(yaw) * (length * 1.45),
+                              lz - droop * 1.25 - 0.32))
+                mb.ellipsoid(tip, Vector((0.52, 0.34, 0.15)), palette, rng,
+                             alpha=1.0, segments=7, rings=2, yaw=yaw,
+                             jitter=0.10, color_scale=1.06)
+    mb.ellipsoid(Vector((lean_x, lean_y, crown_z + 0.15)), Vector((0.42, 0.42, 0.55)),
+                 palette, rng, alpha=1.0, segments=6 if far else 8,
+                 rings=2 if far else 3, jitter=0.06)
+    return mb
+
+
+def _tier_tree(seed, variant=1, far=False):
+    rng = random.Random(seed + variant * 9341)
+    mb = MeshBuilder()
+    palette = PINE_VIOLET
+    trunk_h = 10.6
+    mb.tube([Vector((0.0, 0.0, -0.55)), Vector((0.04, 0.0, 0.9)),
+             Vector((0.0, 0.0, trunk_h * 0.55)), Vector((0.0, 0.0, trunk_h))],
+            [0.74, 0.56, 0.37, 0.18], TRUNK, rng,
+            sides=5 if far else 8, base_color=TRUNK[rng.randrange(len(TRUNK))])
+    tiers = 3 if far else 4
+    count = 4 if far else 7
+    for ti in range(tiers):
+        t = ti / float(tiers - 1)
+        tz = 3.0 + t * 6.6
+        length = (2.15 - 1.28 * t) if far else (2.25 - 1.28 * t)
+        for i in range(count):
+            yaw = TAU * i / count + rng.uniform(-0.2, 0.2) + ti * 0.42
+            radial = (0.50 + 0.10 * ti) * rng.uniform(0.85, 1.1)
+            z = tz - 0.30 - rng.uniform(0.0, 0.18)
+            _lobe(mb, yaw, radial, z, length, 0.44 if not far else 0.5,
+                  0.19 if not far else 0.22, palette, rng, far=far,
+                  puff=(not far and i % 2 == 0), seg=5 if far else 8,
+                  rings=2 if far else 3, jitter=0.08)
+            if not far and i % 3 == 0:
+                mb.ellipsoid(Vector((math.cos(yaw) * (radial + length * 0.55),
+                                     math.sin(yaw) * (radial + length * 0.55), z + 0.10)),
+                             Vector((length * 0.42, 0.32, 0.20)), palette, rng,
+                             alpha=1.0, segments=7, rings=2, yaw=yaw,
+                             jitter=0.10, color_scale=1.08)
+    mb.ellipsoid(Vector((0.0, 0.0, 10.2)), Vector((0.56, 0.56, 0.72)),
+                 palette, rng, alpha=1.0, segments=6 if far else 8,
+                 rings=2 if far else 3, jitter=0.07)
+    return mb
+
+
+def build_pine(seed, variant=0, far=False):
+    if variant % 2 == 0:
+        return _palm_tree(seed, variant, far=far)
+    return _tier_tree(seed, variant, far=far)
+
+
+def _thin_blade(mb, base, yaw, height, width, lean, curve, palette, rng,
+                alpha=1.0, segments=5):
+    base_color = palette[rng.randrange(len(palette))]
+    side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+    forward = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+    rows = []
+    for i in range(segments):
+        t = i / float(segments)
+        center = (Vector(base) + Vector((0.0, 0.0, height * t))
+                  + forward * (lean * t * t)
+                  + side * (curve * math.sin(math.pi * t)))
+        w = width * ((1.0 - t) ** 0.78)
+        col = mb._shade(base_color, 0.86 + 0.26 * t)
+        l = mb.add_vertex(center - side * (w * 0.5), col)
+        r = mb.add_vertex(center + side * (w * 0.5), col)
+        rows.append((l, r))
+    tip_c = (Vector(base) + Vector((0.0, 0.0, height))
+             + forward * lean)
+    tip = mb.add_vertex(tip_c, mb._shade(base_color, 1.12))
+    for i in range(segments - 1):
+        a = rows[i]
+        b = rows[i + 1]
+        mb.faces.append((a[0], a[1], b[1], b[0]))
+    a = rows[-1]
+    mb.faces.append((a[0], a[1], tip))
+    mb.faces.append((a[0], tip, a[1]))
+
+
+def build_bush(seed, variant=0):
+    rng = random.Random(seed + variant * 65537)
+    mb = MeshBuilder()
+    palette = BUSH_TEAL if variant % 2 else BUSH_MAGENTA
+    mb.tube([Vector((0.0, 0.0, -0.45)), Vector((0.02, 0.0, 0.5)),
+             Vector((0.06, 0.0, 0.9))], [0.28, 0.18, 0.09], TRUNK, rng,
+            sides=6, base_color=TRUNK[rng.randrange(len(TRUNK))])
+    for i in range(7):
+        yaw = TAU * i / 7 + rng.uniform(-0.38, 0.38)
+        radial = rng.uniform(0.25, 0.95) if i else 0.0
+        z = 1.05 + rng.uniform(-0.2, 0.45)
+        _lobe(mb, yaw, radial, z, rng.uniform(0.75, 1.05), rng.uniform(0.32, 0.52),
+              rng.uniform(0.20, 0.30), palette, rng, seg=7, rings=3,
+              jitter=0.12, puff=(i % 2 == 0))
+    for i in range(5):
+        yaw = TAU * i / 5 + rng.uniform(-0.3, 0.3)
+        _lobe(mb, yaw, 0.35, 0.62 + rng.uniform(-0.1, 0.12),
+              rng.uniform(0.85, 1.2), rng.uniform(0.20, 0.30), 0.10,
+              palette, rng, seg=6, rings=2, jitter=0.10)
+    return mb
+
+
+def build_grass(seed=11):
+    rng = random.Random(seed)
+    mb = MeshBuilder()
+    # 12 slender blades + 2 broader understory fronds
+    for i in range(12):
+        ang = TAU * i / 12 + rng.uniform(-0.32, 0.32)
+        rad = rng.uniform(0.0, 0.20)
+        base = Vector((math.cos(ang) * rad, math.sin(ang) * rad, 0.0))
+        _thin_blade(mb, base, ang + rng.uniform(-0.8, 0.8),
+                    rng.uniform(0.26, 0.58), rng.uniform(0.024, 0.048),
+                    rng.uniform(0.08, 0.24), rng.uniform(0.04, 0.15),
+                    GRASS_PALETTE, rng, segments=5)
+    for i in range(2):
+        ang = rng.uniform(0.0, TAU)
+        base = Vector((math.cos(ang) * 0.10, math.sin(ang) * 0.10, 0.0))
+        _thin_blade(mb, base, ang, rng.uniform(0.22, 0.36),
+                    rng.uniform(0.065, 0.095), rng.uniform(0.10, 0.20),
+                    rng.uniform(0.08, 0.18), GRASS_PALETTE, rng, segments=4)
+    return mb
+
+
+def build_flower(seed=13):
+    rng = random.Random(seed)
+    mb = MeshBuilder()
+    mb.tube([Vector((0.0, 0.0, -0.05)), Vector((0.0, 0.02, 0.25)),
+             Vector((0.03, 0.0, 0.47))], [0.030, 0.022, 0.016], [STEM], rng,
+            sides=6, base_color=STEM)
+    # two leaves
+    for ly in (0.55, 2.4):
+        mb.ellipsoid(Vector((math.cos(ly) * 0.11, math.sin(ly) * 0.11, 0.25)),
+                     Vector((0.22, 0.075, 0.028)), [STEM], rng, alpha=0.0,
+                     segments=7, rings=2, yaw=ly, base_color=STEM)
+    for i in range(7):
+        yaw = TAU * i / 7
+        c = Vector((math.cos(yaw) * 0.17, math.sin(yaw) * 0.17, 0.53))
+        mb.ellipsoid(c, Vector((0.23, 0.065, 0.040)), [PETAL], rng,
+                     alpha=1.0, segments=8, rings=3, yaw=yaw, color_scale=1.0,
+                     base_color=PETAL)
+    for i in range(5):
+        yaw = TAU * (i + 0.5) / 5
+        c = Vector((math.cos(yaw) * 0.09, math.sin(yaw) * 0.09, 0.59))
+        mb.ellipsoid(c, Vector((0.14, 0.048, 0.042)), [PETAL], rng,
+                     alpha=1.0, segments=7, rings=3, yaw=yaw, color_scale=1.0,
+                     base_color=PETAL)
+    mb.ellipsoid(Vector((0.0, 0.0, 0.60)), Vector((0.085, 0.085, 0.080)),
+                 [CENTER], rng, alpha=0.0, segments=8, rings=2,
+                 base_color=CENTER)
+    for i in range(5):
+        yaw = TAU * i / 5
+        c = Vector((math.cos(yaw) * 0.10, math.sin(yaw) * 0.10, 0.625))
+        mb.ellipsoid(c, Vector((0.045, 0.020, 0.045)), [CENTER], rng,
+                     alpha=0.0, segments=5, rings=2, yaw=yaw, base_color=CENTER)
+    return mb
+
+
 if __name__ == "__main__":
     main()

@@ -353,26 +353,39 @@ func _refresh_targets() -> void:
 
 func _load_some() -> void:
 	var start := Time.get_ticks_usec()
+	# 初始铺满时允许一帧多块（遮罩还在）；正常行走时一帧最多一块，
+	# 避免“新树块 + 新草块”叠在同一帧把帧时间翻倍。
+	var one_chunk_per_frame := _ready_logged
 	while Time.get_ticks_usec() - start < load_budget_usec:
 		var did_work := false
 
 		if not _pending_tree.is_empty():
 			var key: Vector3i = _pending_tree.pop_front()
 			if _tree_targets.has(key) and not _tree_chunks.has(key):
+				var tree_start := Time.get_ticks_usec()
 				var tree_chunk = _build_tree_chunk(key)
 				if tree_chunk != null:
 					add_child(tree_chunk)
 				_tree_chunks[key] = tree_chunk
 				did_work = true
+				if debug_log and float(Time.get_ticks_usec() - tree_start) > 50000.0:
+					print("[vegetation] slow tree build %.1fms" % (float(Time.get_ticks_usec() - tree_start) / 1000.0))
+				if one_chunk_per_frame:
+					break
 
 		if not _pending_grass.is_empty() and Time.get_ticks_usec() - start < load_budget_usec:
 			var gkey: Vector3i = _pending_grass.pop_front()
 			if _grass_targets.has(gkey) and not _grass_chunks.has(gkey):
+				var grass_start := Time.get_ticks_usec()
 				var grass_chunk = _build_grass_chunk(gkey)
 				if grass_chunk != null:
 					add_child(grass_chunk)
 				_grass_chunks[gkey] = grass_chunk
 				did_work = true
+				if debug_log and float(Time.get_ticks_usec() - grass_start) > 50000.0:
+					print("[vegetation] slow grass build %.1fms" % (float(Time.get_ticks_usec() - grass_start) / 1000.0))
+				if one_chunk_per_frame:
+					break
 
 		if not did_work:
 			break

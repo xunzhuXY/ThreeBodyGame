@@ -22,6 +22,10 @@ var _linear_tone := false
 var _freeze_player_at := -1.0
 var _player_frozen := false
 var _hide_showcase := false
+var _auto_move := false
+var _auto_move_started := false
+var _auto_move_pressed := false
+var _no_vegetation := false
 
 
 func _ready() -> void:
@@ -48,12 +52,21 @@ func _ready() -> void:
 			_freeze_player_at = float(arg.trim_prefix("--freeze-player-at="))
 		elif arg == "--hide-showcase":
 			_hide_showcase = true
+		elif arg == "--auto-move":
+			_auto_move = true
+		elif arg == "--no-vegetation":
+			_no_vegetation = true
 	_main = preload("res://scene/main_scene.tscn").instantiate()
 	add_child(_main)
 	_player = _main.get_node("real/Player/CharacterBody3D") as CharacterBody3D
 	_terrain = _main.get_node("real/Body/Planet2/VoxelLodTerrain2") as VoxelLodTerrain
 	_far_terrain = _main.get_node_or_null("real/Body/Planet2/VoxelLodTerrainFar") as VoxelLodTerrain
 	_space = get_viewport().get_world_3d().direct_space_state
+	if _no_vegetation:
+		var veg := _main.get_node_or_null("real/Vegetation")
+		if veg != null and veg.has_method("set_vegetation_enabled"):
+			veg.set_vegetation_enabled(false)
+			print("[runtime] vegetation disabled")
 	if _hide_showcase:
 		for path in ["real/Player/resource", "real/Observatory", "CanvasLayer", "real/Player/CharacterBody3D/indicator"]:
 			var node := _main.get_node_or_null(path) as Node
@@ -87,6 +100,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _auto_move and not _auto_move_started and _t >= 3.0:
+		Input.action_press("move_forward")
+		_auto_move_started = true
+		_auto_move_pressed = true
+		print("[runtime] auto-move forward pressed")
+	if _auto_move_pressed and _t >= _seconds - 0.5:
+		Input.action_release("move_forward")
+		_auto_move_pressed = false
+		print("[runtime] auto-move forward released")
 	if _freeze_player_at > 0.0 and not _player_frozen and _t >= _freeze_player_at:
 		_player_frozen = true
 		_player.set_process(false)
@@ -115,5 +137,14 @@ func _process(delta: float) -> void:
 			_player.global_position, _player.is_on_floor(), not hit.is_empty(), DisplayServer.window_is_focused()
 		])
 	if _t >= _seconds:
+		if _auto_move_pressed:
+			Input.action_release("move_forward")
+			_auto_move_pressed = false
 		print("[runtime] done")
 		get_tree().quit()
+
+
+func _exit_tree() -> void:
+	if _auto_move_pressed:
+		Input.action_release("move_forward")
+		_auto_move_pressed = false

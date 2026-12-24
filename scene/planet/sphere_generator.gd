@@ -38,6 +38,9 @@ const EARLY_OUT_MARGIN := 2.0
 @export var ZNlayers: Array[ZN_NoiseLayer] = []
 
 var noise_instances: Array[FastNoiseLite] = []
+# 植被采样在主线程复用同一套噪声公式，但要和地形 worker 线程的 noise_instances
+# 分开，避免 FastNoiseLite 内部锁竞争把草/树构建拖到几百毫秒。
+var surface_noise_instances: Array[FastNoiseLite] = []
 var _mutex := Mutex.new()
 var _noise_ready := false
 var _max_offset := 0.0
@@ -66,6 +69,7 @@ func _ensure_noise_ready() -> void:
 	_mutex.lock()
 	if not _noise_ready:
 		noise_instances.clear()
+		surface_noise_instances.clear()
 		_max_offset = 0.0
 		for layer in layers:
 			var n := FastNoiseLite.new()
@@ -79,6 +83,8 @@ func _ensure_noise_ready() -> void:
 			n.fractal_lacunarity = layer.fractal_lacunarity
 			n.fractal_gain = layer.fractal_gain
 			noise_instances.append(n)
+			var sn := n.duplicate() as FastNoiseLite
+			surface_noise_instances.append(sn)
 			_max_offset += absf(layer.amplitude)
 		_noise_ready = true
 	_mutex.unlock()
@@ -233,7 +239,7 @@ func sample_surface_radius(direction: Vector3) -> float:
 				continue
 			if r < layer.min_radius or r > layer.max_radius:
 				continue
-			var n := noise_instances[i].get_noise_3d(
+			var n := surface_noise_instances[i].get_noise_3d(
 				world_x * layer.frequency,
 				world_y * layer.frequency,
 				world_z * layer.frequency
