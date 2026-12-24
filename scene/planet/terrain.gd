@@ -27,7 +27,7 @@ const DEFAULT_WORLD_SEED := 7
 const CACHE_DIR := "user://terrain_cache"
 const PREWARM_DIR := "res://assets/terrain_cache"
 # 改变生成器/图层/体素格式时加一，旧缓存自动停止使用。
-const CACHE_VERSION := "v9"
+const CACHE_VERSION := "v10"
 
 func _ready():
 	# 261224.3 起，默认是 0.125m blocky ultra（Teardown 方向）。
@@ -175,10 +175,10 @@ func _apply_profile(name: String) -> void:
 		"micro":
 			_set_profile(0.25, 512, 32.0, 4, 64)
 		"ultra":
-			# 0.25m 近景；LOD0 半径 12m，4 级 LOD 覆盖到 96m。12m 内保持
-			# 0.25m 真方块，12m 外再进入 0.5m/1m/2m LOD；更远处由
+			# 0.25m 近景；LOD0 半径 16m，4 级 LOD 覆盖到 96m。16m 内保持
+			# 0.25m 真方块，16m 外再进入 0.5m/1m/2m LOD；更远处由
 			# VoxelLodTerrainFar 的 2m 平滑 LOD（512m 视距，含碰撞）接手。
-			_set_profile(0.25, 384, 48.0, 4, 128, 4)
+			_set_profile(0.25, 384, 64.0, 4, 128, 4)
 		"balanced":
 			_set_profile(0.5, 512, 32.0, 3, 32)
 		"quality":
