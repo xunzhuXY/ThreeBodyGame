@@ -20,7 +20,7 @@ uniform vec3 haze_color = vec3(0.42, 0.56, 0.74);
 uniform float haze_distance = 320.0;
 uniform float haze_strength = 0.45;
 // 近景 blocky 只画到这个距离；更远处由平滑远处地形层接手。
-uniform float max_draw_distance = 32.0;
+uniform float max_draw_distance = 96.0;
 
 varying vec3 v_world_pos;
 

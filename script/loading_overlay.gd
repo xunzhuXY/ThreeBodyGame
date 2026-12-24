@@ -13,6 +13,10 @@ const MAX_WAIT_SECONDS := 35.0
 const FADE_SECONDS := 0.7
 
 var _player: Node
+var _near_terrain: VoxelLodTerrain
+var _far_terrain: VoxelLodTerrain
+var _last_terrain_signature := -1
+var _terrain_stable := 0.0
 var _elapsed := 0.0
 var _settle := 0.0
 var _fade := 0.0
@@ -22,6 +26,8 @@ var _fading := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_player = get_node_or_null("../../real/Player/CharacterBody3D")
+	_near_terrain = get_node_or_null("../../real/Body/Planet2/VoxelLodTerrain2") as VoxelLodTerrain
+	_far_terrain = get_node_or_null("../../real/Body/Planet2/VoxelLodTerrainFar") as VoxelLodTerrain
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.012, 0.016, 0.020, 1.0)
@@ -86,10 +92,38 @@ func _process(delta: float) -> void:
 	var landed := true
 	if _player.has_method("is_terrain_ready"):
 		landed = bool(_player.call("is_terrain_ready"))
+
+	# 不只等“玩家落地”；还要等近景/远景的数据块和网格块数量稳定下来。
+	# 否则遮罩可能先消失，玩家看到的是还在继续生成的半成品地形。
+	var signature := _terrain_signature()
+	if signature != _last_terrain_signature:
+		_last_terrain_signature = signature
+		_terrain_stable = 0.0
+	else:
+		_terrain_stable += delta
+	var streams_ready := signature > 0 and _terrain_stable >= SETTLE_SECONDS
+
 	var fps := Engine.get_frames_per_second()
-	if landed and (fps >= SETTLE_FPS or _elapsed >= MAX_WAIT_SECONDS):
+	if landed and streams_ready and (fps >= SETTLE_FPS or _elapsed >= MAX_WAIT_SECONDS):
 		_settle += delta
 		if _settle >= SETTLE_SECONDS:
 			_fading = true
 	else:
 		_settle = 0.0
+
+
+func _terrain_signature() -> int:
+	if _near_terrain == null or _far_terrain == null:
+		return -1
+	var near_data := _near_terrain.debug_get_data_block_count()
+	var near_mesh := _near_terrain.debug_get_mesh_block_count()
+	if near_data <= 0 or near_mesh <= 0:
+		return -1
+	# --terrain-smooth 下远景层会被禁用；此时只要求近景加载完成。
+	if not _far_terrain.is_visible_in_tree():
+		return near_data * 1000003 + near_mesh * 1009
+	var far_data := _far_terrain.debug_get_data_block_count()
+	var far_mesh := _far_terrain.debug_get_mesh_block_count()
+	if far_data <= 0 or far_mesh <= 0:
+		return -1
+	return near_data * 1000003 + near_mesh * 1009 + far_data * 31 + far_mesh

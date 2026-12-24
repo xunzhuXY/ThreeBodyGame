@@ -107,11 +107,10 @@ func _apply_profile(name: String) -> void:
 		"micro":
 			_set_profile(0.25, 512, 32.0, 4, 64)
 		"ultra":
-			# 0.125m 近景；LOD0 半径 3m（数据量下降，但保留比 R=2 更远的
-			# 细方块），6 级 LOD 覆盖到 64m 用于平滑过渡；画面只绘制 32m 内，
-			# 碰撞只到 32m，更远处由 VoxelLodTerrainFar 的 2m 平滑 LOD
-			#（512m 视距，含碰撞）接手。
-			_set_profile(0.125, 512, 24.0, 5, 128, 6)
+			# 0.125m 近景；LOD0 半径 3m，6 级 LOD 覆盖到 96m；画面完整绘制
+			# 96m 内的 blocky（最后一级 4m 方块），碰撞到 48m；更远处由
+			# VoxelLodTerrainFar 的 2m 平滑 LOD（512m 视距，含碰撞）接手。
+			_set_profile(0.125, 768, 24.0, 5, 128, 6)
 		"balanced":
 			_set_profile(0.5, 512, 32.0, 3, 32)
 		"quality":

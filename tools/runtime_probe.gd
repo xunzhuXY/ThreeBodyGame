@@ -6,6 +6,7 @@ extends Node
 var _main: Node
 var _player: CharacterBody3D
 var _terrain: VoxelLodTerrain
+var _far_terrain: VoxelLodTerrain
 var _t := 0.0
 var _next := 0.0
 var _seconds := 26.0
@@ -51,6 +52,7 @@ func _ready() -> void:
 	add_child(_main)
 	_player = _main.get_node("real/Player/CharacterBody3D") as CharacterBody3D
 	_terrain = _main.get_node("real/Body/Planet2/VoxelLodTerrain2") as VoxelLodTerrain
+	_far_terrain = _main.get_node_or_null("real/Body/Planet2/VoxelLodTerrainFar") as VoxelLodTerrain
 	_space = get_viewport().get_world_3d().direct_space_state
 	if _hide_showcase:
 		for path in ["real/Player/resource", "real/Observatory", "CanvasLayer", "real/Player/CharacterBody3D/indicator"]:
@@ -100,14 +102,16 @@ func _process(delta: float) -> void:
 			hit = _space.intersect_ray(q)
 		var mesh_blocks := _terrain.debug_get_mesh_block_count() if _terrain != null else -1
 		var data_blocks := _terrain.debug_get_data_block_count() if _terrain != null else -1
+		var far_mesh := _far_terrain.debug_get_mesh_block_count() if _far_terrain != null else -1
+		var far_data := _far_terrain.debug_get_data_block_count() if _far_terrain != null else -1
 		var stats := _terrain.get_statistics() if _terrain != null else {}
 		var cam := _player.get_node_or_null("Camera3D") as Camera3D
-		print("[runtime] t=%.1f fps=%.1f pitch=%.2f draw_calls=%d process_ms=%.2f physics_ms=%.2f mesh=%d data=%d blocked=%s player=%s on_floor=%s ground_hit=%s focused=%s" % [
+		print("[runtime] t=%.1f fps=%.1f pitch=%.2f draw_calls=%d process_ms=%.2f physics_ms=%.2f mesh=%d data=%d far_mesh=%d far_data=%d blocked=%s player=%s on_floor=%s ground_hit=%s focused=%s" % [
 			_t, Engine.get_frames_per_second(), cam.rotation.x if cam != null else 0.0,
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-			mesh_blocks, data_blocks, stats.get("blocked_lods", "?"),
+			mesh_blocks, data_blocks, far_mesh, far_data, stats.get("blocked_lods", "?"),
 			_player.global_position, _player.is_on_floor(), not hit.is_empty(), DisplayServer.window_is_focused()
 		])
 	if _t >= _seconds:

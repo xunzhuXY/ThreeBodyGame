@@ -8,6 +8,36 @@
 
 ---
 
+## [261224.7] - 2026-12-24
+
+回应用户反馈“远处/中景没完全加载、加载遮罩消失得太早”：把近景 blocky 完整绘制范围从 32m 拉回 **96m**，并让加载遮罩等待两层地形的数据/网格块稳定后再消失。
+
+### 改动
+
+- `terrain.gd` / `planetvoxel.tscn`：ultra 近景 `view_distance` 64m → **96m**，画面完整绘制 96m（LOD0 半径 3m、6 级 LOD；48–96m 为 4m 方块）；
+- `blocky_terrain.gdshader`：`max_draw_distance` 32 → **96**；
+- `loading_overlay.gd`：在“玩家落地 + FPS 稳定”之外，增加近景/远景数据块、网格块数量稳定检查；遮罩不再在流送中途消失；`--terrain-smooth` 下自动跳过远景检查；
+- `tools/runtime_probe.gd`：日志增加 `far_mesh` / `far_data`，便于确认远景加载；
+- `tools/visual_capture.gd`：新增 `--near-only`，用于单独检查近景 blocky；
+- 默认无远景碰撞变化：远景 2m 碰撞负责初始落地，近景 blocky 约 48m 内碰撞；远景仍在轨道切换时隐藏。
+
+### 实测
+
+- 默认混合：加载遮罩约 **4.9s**（等待数据稳定后），稳定约 **258 FPS**；近景数据/网格块 888/20，远景 816/20；
+- 近景 blocky 已完整绘制到 96m；96m 外仍是 2m 平滑远景；
+- `--terrain-smooth` 约 **10.2s / 240 FPS**（无远景，遮罩也等待近景稳定）；
+- 玩家落点约 3509.72m；
+- 新图：`terrain_blocky_default.png`（默认混合）、`terrain_near_blocky.png`（只看近景 96m blocky）、`terrain_far_smooth.png`（只看远景）。
+
+### 取舍/未完成
+
+- 0.125m 最高细节半径仍是 3m；96m 外平滑，不是方块；近景最后一级是 4m 方块。
+- 初始落地仍由远景 2m 碰撞接住，和近景方块顶面有约 0.1–0.3m 差；近景 blocky 碰撞约 48m。
+- 96m 处的近景/远景是绘制距离切换，不是几何缝合。
+- 加载 4.9s 仍是 CPU 生成；尚未做磁盘缓存/真正两阶段加载。
+
+---
+
 ## [261224.6] - 2026-12-24
 
 远近景混合 LOD：近景保留 0.125m 方块，32m 外用 2m Transvoxel 平滑远景填到约 512m；同时把启动加载从约 10.3s 降到约 5s。
