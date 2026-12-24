@@ -38,9 +38,11 @@ var _max_offset := 0.0
 
 func _init() -> void:
 	_mutex = Mutex.new()
+	# 默认 blocky；--terrain-smooth 的平滑回退不输出 TYPE 通道。
+	blocky_output = true
 	for arg in OS.get_cmdline_user_args():
-		if arg == "--terrain-blocky":
-			blocky_output = true
+		if arg == "--terrain-smooth":
+			blocky_output = false
 
 
 func _get_used_channels_mask() -> int:

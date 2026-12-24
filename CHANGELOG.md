@@ -4,7 +4,42 @@
 > `yymmdd` 是发布日（年/月/日各两位），`n` 是当天的第几个对外版本（从 1 开始；同一天第二次更新用 `.2`，第二天重置为 `.1`）。
 >
 > 当前版本写在 `project.godot` 的 `application/config/version`，并同步到 README 和 Git tag。
-> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，性能/微体素近景见 [docs/性能与微体素LOD_2026-12-24.md](docs/性能与微体素LOD_2026-12-24.md)，真立方体地形实验见 [docs/立方微体素原型_2026-12-24.md](docs/立方微体素原型_2026-12-24.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，性能/微体素近景见 [docs/性能与微体素LOD_2026-12-24.md](docs/性能与微体素LOD_2026-12-24.md)，真立方体地形实验见 [docs/立方微体素原型_2026-12-24.md](docs/立方微体素原型_2026-12-24.md)，渲染/光影阶段见 [docs/渲染与光影_2026-12-24.md](docs/渲染与光影_2026-12-24.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+
+---
+
+## [261224.3] - 2026-12-24
+
+渲染/光影阶段开始：按用户确认的 0.125m 真方块 / Teardown 方向，把 `blocky ultra` 设为默认地形，并做第一轮方块材质 + 光照调整。目标不再是 John Lin 的路径追踪微体素。
+
+### 默认与回退
+
+- 默认：`blocky ultra`（0.125m 方块、6 级 LOD、view_distance=1024 约 128m、LOD0 约 4m）；
+- 生成器默认输出 TYPE 通道；默认 `VoxelMesherBlocky`；
+- 平滑回退：`--terrain-smooth`（不带 profile 时回到 0.25m smooth micro）；
+- `--terrain-blocky` 保留以兼容旧命令；`--terrain-profile=ultra` 成为默认档。
+
+### 光照/材质（第一轮）
+
+- Environment：ambient_light_energy 0.50 → 0.65；ambient_light_sky_contribution 0.30 → 0.40；sdfgi_bounce_feedback 0.50 → 0.60；tonemap_exposure 1.15 → 1.20。
+- `blocky_terrain.gdshader`：新增距离雾（haze_distance=320、haze_strength=0.45）和极轻的阴影底色（ambient_fill=0.035）；保留径向三平面投影。
+- 顶点 AO：新增 `vertex_ao_strength`，默认 0；实测强度 1.0 / 0.35 会让台阶和侧面过黑，暂不启用。
+- SSIL：开启测试约 165–170 FPS，画面无明显改善；未保留。
+- 环境调整对 smooth 回退同样生效。
+
+### 实测
+
+- 默认 blocky ultra：加载遮罩约 11.7s，稳定约 198–223 FPS，数据/网格块约 4,800/99。
+- `--terrain-smooth`：加载遮罩约 9.4s，稳定约 240 FPS。
+- 默认落点约 3510m 方块顶面；平滑回退约 3509.9m；植被仍按 SDF 落点，约 1m 差距未吸附。
+- 新截图：`docs/render_compare/terrain_blocky_default.png`；新文档：`docs/渲染与光影_2026-12-24.md`。
+
+### 仍待解决
+
+- 方块材质的逐面贴图/正确坡向/接触阴影仍然没有做好；径向投影只是妥协，侧面仍然偏黑。
+- 顶点 AO 的 COLOR 编码和可用的强度映射还需确认。
+- GI/SSIL/反射/大气体积/云还没有完成；球壳大气仍是 sky-only。
+- 本次没有改玩法、飞行、科技树。
 
 ---
 

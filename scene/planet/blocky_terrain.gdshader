@@ -35,6 +35,11 @@ uniform float grass_roughness = 0.82;
 uniform float rock_roughness = 0.78;
 uniform float sand_roughness = 0.88;
 uniform float snow_roughness = 0.62;
+uniform float vertex_ao_strength = 0.0;
+uniform float ambient_fill = 0.035;
+uniform vec3 haze_color = vec3(0.42, 0.56, 0.74);
+uniform float haze_distance = 320.0;
+uniform float haze_strength = 0.45;
 
 varying vec3 v_world_pos;
 
@@ -52,9 +57,8 @@ vec3 triplanar(sampler2D tex, vec3 p, vec3 n, float scale) {
 }
 
 void fragment() {
-	// 用径向方向做三平面投影/海拔配色。方块侧面垂直于径向，如果强行用
-	// 垂直法线采样，在块状网格上会出黑面；径向投影让顶面和侧面颜色一致。
-	// 光照不覆盖 NORMAL，继续使用引擎从网格算出的法线。
+	// 径向投影；方块侧面用径向采样可以避免块状网格的侧面黑块。
+	// 光照使用引擎网格法线，不在这里覆盖 NORMAL。
 	vec3 radial = normalize(v_world_pos);
 	vec3 wn = radial;
 	float altitude = length(v_world_pos) - base_radius;
@@ -85,7 +89,20 @@ void fragment() {
 	sand_col *= mix(0.94, 1.06, macro.r);
 	snow_col *= mix(vec3(0.96, 0.99, 1.04), vec3(1.02, 1.01, 1.0), macro.r);
 
-	ALBEDO = grass_col * biome.x + rock_col * biome.y + sand_col * biome.z + snow_col * biome.w;
+	vec3 albedo = grass_col * biome.x + rock_col * biome.y + sand_col * biome.z + snow_col * biome.w;
+	// VoxelMesherBlocky 的 occlusion_enabled 会把方块 AO 写进顶点色。
+	// 自定义材质必须自己乘上 COLOR，否则方块台阶/角落会没有接触阴影。
+	albedo *= mix(vec3(1.0), COLOR.rgb, clamp(vertex_ao_strength, 0.0, 1.0));
+
+	// 轻量距离雾：让 128m 附近粗 LOD 方块融入天空色。
+	vec3 view_pos = (VIEW_MATRIX * vec4(v_world_pos, 1.0)).xyz;
+	float camera_distance = length(view_pos);
+	float haze = (1.0 - exp(-max(camera_distance - 60.0, 0.0) / haze_distance)) * haze_strength;
+	albedo = mix(albedo, haze_color, clamp(haze, 0.0, 0.82));
+	ALBEDO = albedo;
+	// 极轻的自发光补一点环境光，避免方块垂直侧面在阴影里变成纯黑；
+	// 数值很小，不替代 SDFGI/环境光，只作为 Teardown 式硬阴影的底色。
+	EMISSION = albedo * ambient_fill;
 	ROUGHNESS = grass_roughness * biome.x + rock_roughness * biome.y + sand_roughness * biome.z + snow_roughness * biome.w;
 	SPECULAR = 0.30;
 	METALLIC = 0.0;

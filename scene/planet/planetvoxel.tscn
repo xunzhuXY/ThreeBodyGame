@@ -10,15 +10,15 @@ texturing_mode = 1
 [node name="Planet" type="Node3D" unique_id=1003548090]
 
 [node name="VoxelLodTerrain2" type="VoxelLodTerrain" parent="." unique_id=92107239]
-scale = Vector3(0.25, 0.25, 0.25)
+scale = Vector3(0.125, 0.125, 0.125)
 generator = ExtResource("4_yojbj")
 mesher = SubResource("VoxelMesherTransvoxel_rkwqg")
 cast_shadow = 1
 render_layers_mask = 31
-view_distance = 512
-voxel_bounds = AABB(-16384, -16384, -16384, 32768, 32768, 32768)
+view_distance = 1024
+voxel_bounds = AABB(-32768, -32768, -32768, 65536, 65536, 65536)
 lod_distance = 32.0
-lod_count = 5
+lod_count = 6
 lod_fade_duration = 0.2
 secondary_lod_distance = 32.0
 material = ExtResource("2_h3q6t")
@@ -26,8 +26,8 @@ normalmap_enabled = false
 normalmap_use_gpu = false
 collision_layer = 255
 collision_mask = 255
-collision_lod_count = 4
-mesh_block_size = 64
+collision_lod_count = 5
+mesh_block_size = 128
 threaded_update_enabled = true
 run_stream_in_editor = false
 script = ExtResource("4_rkwqg")

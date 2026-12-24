@@ -16,19 +16,26 @@ const WORLD_HALF_EXTENT := 4096.0
 const LOD_COUNT := 5
 
 func _ready():
-	# 命令行 --terrain-profile=... 覆盖场景里的默认 micro 档。
+	# 261224.3 起，默认是 0.125m blocky ultra（Teardown 方向）。
+	# 平滑回退：--terrain-smooth（不带 profile 时回到 0.25m smooth micro）。
+	# 兼容旧参数：--terrain-blocky、--terrain-profile=...
 	var profile := ""
 	var terrain_seed := randi()
-	var blocky := false
+	var blocky := true
+	var smooth_requested := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--terrain-profile="):
 			profile = arg.trim_prefix("--terrain-profile=")
 		elif arg.begins_with("--terrain-seed="):
 			terrain_seed = int(arg.trim_prefix("--terrain-seed="))
+		elif arg == "--terrain-smooth":
+			blocky = false
+			smooth_requested = true
 		elif arg == "--terrain-blocky":
 			blocky = true
-	if profile != "":
-		_apply_profile(profile)
+	if profile == "":
+		profile = "micro" if smooth_requested else "ultra"
+	_apply_profile(profile)
 	print("[terrain] profile=%s voxel=%.2fm view=%.0fm lod0=%.0fm collision_lods=%d blocky=%s" % [
 		profile if profile != "" else _current_profile_name(),
 		absf(scale.x),
