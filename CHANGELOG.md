@@ -8,6 +8,34 @@
 
 ---
 
+## [261224.4] - 2026-12-24
+
+继续渲染/光影阶段：把 blocky 材质从“单一绿色三平面材质”升级为按海拔分型的草/岩/沙/雪四种 TYPE 和四套材质；默认仍是 0.125m blocky ultra。
+
+### 改动
+
+- `sphere_generator.gd`：blocky 时按世界海拔写 TYPE：
+  - 1 草（≤20m）、2 岩石（20–28m）、3 沙（<-28m）、4 雪（>28m）；0 仍为空气。
+- `terrain.gd`：`VoxelBlockyLibrary` 现在是 ID0 空气 + ID1–4 四个方块模型，每个模型 `material_override` 使用同一 `blocky_terrain.gdshader` 和各自贴图（grass/rock/sand/snow）；地形节点不再用单一 material 覆盖。
+- `blocky_terrain.gdshader`：改成单贴图按世界径向投影采样，保留 `macro_noise` 色调、距离雾、阴影底色和可选顶点 AO；不覆盖 NORMAL，光照用引擎网格法线。
+- 撤回 2x2 atlas + 单一材质的尝试（tile 边缘有 mipmap 网格伪影）；删除 `blocky_atlas.png`、`blocky_terrain.tres` 和 atlas 生成脚本。
+- 默认截图更新为四材质版本（`docs/render_compare/terrain_blocky_default.png`）。
+
+### 实测
+
+- 默认 blocky ultra：加载遮罩约 11.0s，稳定约 245 FPS，数据/网格块约 4,944/99；
+- `--terrain-smooth` 仍约 9.4s / 240 FPS；
+- 侧面仍偏黑、真正的逐面法线/坡向/顶点 AO 尚未解决；只是贴图和 TYPE 语义更正确。
+- 未改玩法、飞行、科技树。
+
+### 仍待解决
+
+- 真正的逐面法线/AO/接触阴影；
+- SDFGI/SSIL/反射的进一步评估与大气/体积效果；
+- blocky 表面与 SDF 植被落点约 1m 高度差。
+
+---
+
 ## [261224.3] - 2026-12-24
 
 渲染/光影阶段开始：按用户确认的 0.125m 真方块 / Teardown 方向，把 `blocky ultra` 设为默认地形，并做第一轮方块材质 + 光照调整。目标不再是 John Lin 的路径追踪微体素。

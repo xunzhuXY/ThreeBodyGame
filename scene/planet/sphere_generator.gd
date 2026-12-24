@@ -9,6 +9,11 @@ extends VoxelGeneratorScript
 # - 洞穴层只在近处 LOD 生成（远景看不见洞穴，省 CPU）。
 
 const SDF_CHANNEL := VoxelBuffer.CHANNEL_SDF
+# Blocky 类型 ID：1 草地、2 岩石、3 沙地、4 雪地；0 是空气。
+const BLOCKY_GRASS := 1
+const BLOCKY_ROCK := 2
+const BLOCKY_SAND := 3
+const BLOCKY_SNOW := 4
 # Blocky 网格用 CHANNEL_TYPE（0=空气，1=实心方块）。原型阶段同时输出两个通道：
 # 平滑 Transvoxel 地形仍然读 SDF；--terrain-blocky 试验时读 TYPE。
 const TYPE_CHANNEL := VoxelBuffer.CHANNEL_TYPE
@@ -190,7 +195,18 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 				var sdf := (r - target_dist) / vs
 				buffer.set_voxel_f(sdf, x, y, z, SDF_CHANNEL)
 				if blocky_output:
-					buffer.set_voxel(1 if sdf < 0.0 else 0, x, y, z, TYPE_CHANNEL)
+					var type_id := 0
+					if sdf < 0.0:
+						var altitude := r - radius
+						if altitude > 28.0:
+							type_id = BLOCKY_SNOW
+						elif altitude > 20.0:
+							type_id = BLOCKY_ROCK
+						elif altitude < -28.0:
+							type_id = BLOCKY_SAND
+						else:
+							type_id = BLOCKY_GRASS
+					buffer.set_voxel(type_id, x, y, z, TYPE_CHANNEL)
 
 
 ## 供植被/物件放置使用：沿方向迭代求 LOD0 地表半径。

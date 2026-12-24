@@ -14,6 +14,14 @@ extends VoxelLodTerrain
 
 const WORLD_HALF_EXTENT := 4096.0
 const LOD_COUNT := 5
+const BLOCKY_SHADER := preload("res://scene/planet/blocky_terrain.gdshader")
+const BLOCKY_TEXTURES: Array[Texture2D] = [
+	preload("res://assets/terrain/grass_albedo.png"),
+	preload("res://assets/terrain/rock_albedo.png"),
+	preload("res://assets/terrain/sand_albedo.png"),
+	preload("res://assets/terrain/snow_albedo.png"),
+]
+const BLOCKY_MACRO: Texture2D = preload("res://assets/terrain/macro_noise.png")
 
 func _ready():
 	# 261224.3 起，默认是 0.125m blocky ultra（Teardown 方向）。
@@ -65,15 +73,23 @@ func _ready():
 
 
 func _enable_blocky() -> void:
-	# 试验：用单一方块类型组成 VoxelBlockyLibrary；网格没有 Transvoxel 的
+	# 用草/岩/沙/雪四个方块模型组成 VoxelBlockyLibrary；网格没有 Transvoxel 的
 	# CUSTOM0，所以材质换成同一套三平面贴图的无过渡版本。碰撞沿用方块 AABB。
 	var lib := VoxelBlockyLibrary.new()
-	# ID 0 必须保留给空气；ID 1 才是实心方块。生成器写 TYPE=1 对应下面的 cube。
+	# ID 0 必须保留给空气；1..4 分别是草/岩石/沙/雪。
+	# 每个模型带独立材质（同 shader、不同贴图），避免把所有地貌塞进一个
+	# 世界三平面材质。绘制调用会多一点，但贴图和颜色是正确的方块语义。
 	lib.add_model(VoxelBlockyModelEmpty.new())
-	var cube := VoxelBlockyModelCube.new()
-	cube.atlas_size_in_tiles = Vector2i(1, 1)
-	cube.collision_aabbs = [AABB(Vector3.ZERO, Vector3.ONE)]
-	lib.add_model(cube)
+	for i in 4:
+		var cube := VoxelBlockyModelCube.new()
+		cube.atlas_size_in_tiles = Vector2i(1, 1)
+		cube.collision_aabbs = [AABB(Vector3.ZERO, Vector3.ONE)]
+		var mat := ShaderMaterial.new()
+		mat.shader = BLOCKY_SHADER
+		mat.set_shader_parameter("albedo_tex", BLOCKY_TEXTURES[i])
+		mat.set_shader_parameter("macro_noise", BLOCKY_MACRO)
+		cube.set_material_override(0, mat)
+		lib.add_model(cube)
 	lib.bake()
 	var blocky_mesher := VoxelMesherBlocky.new()
 	blocky_mesher.library = lib
@@ -81,10 +97,9 @@ func _enable_blocky() -> void:
 		call("set_mesher", blocky_mesher)
 	else:
 		set("mesher", blocky_mesher)
-	var blocky_mat := load("res://scene/planet/blocky_terrain.tres") as Material
-	if blocky_mat != null:
-		material = blocky_mat
-	print("[terrain] blocky mesher enabled")
+	# 让 4 个模型的 material_override 生效；平滑地形材质不再用于方块模式。
+	material = null
+	print("[terrain] blocky mesher enabled (grass/rock/sand/snow materials)")
 
 
 func _apply_profile(name: String) -> void:
