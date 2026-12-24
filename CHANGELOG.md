@@ -4,7 +4,39 @@
 > `yymmdd` 是发布日（年/月/日各两位），`n` 是当天的第几个对外版本（从 1 开始；同一天第二次更新用 `.2`，第二天重置为 `.1`）。
 >
 > 当前版本写在 `project.godot` 的 `application/config/version`，并同步到 README 和 Git tag。
-> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，性能/微体素近景见 [docs/性能与微体素LOD_2026-12-24.md](docs/性能与微体素LOD_2026-12-24.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+> 每次对外更新都在这里**最上方**追加一个版本条目；更早的 2026-09 开发流水见 [docs/变更日志.md](docs/变更日志.md)，渲染细节见 [docs/渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空/SDFGI 细节见 [docs/天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，地形/轨道/飞行测试见 [docs/地形分辨率与轨道LOD_2026-12-23.md](docs/地形分辨率与轨道LOD_2026-12-23.md)，性能/微体素近景见 [docs/性能与微体素LOD_2026-12-24.md](docs/性能与微体素LOD_2026-12-24.md)，真立方体地形实验见 [docs/立方微体素原型_2026-12-24.md](docs/立方微体素原型_2026-12-24.md)，植被细节见 [docs/植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+
+---
+
+## [261224.2] - 2026-12-24
+
+真立方体地形实验。默认平滑 micro 保持不变；新增可选的 `--terrain-blocky`（`VoxelMesherBlocky`）和 `ultra` 档（0.125m 近景 / 6 级 LOD），用于回答“能不能用 Godot 自带方块网格做出 John Lin 那种地表”。
+
+### 改动
+
+- `sphere_generator.gd`：新增 `blocky_output`；只有 `--terrain-blocky` 时才输出 `CHANNEL_TYPE`（0=空气，1=实心方块），平滑默认不写这个通道，性能不退化。
+- `terrain.gd`：
+  - `--terrain-blocky` 时创建单方块 `VoxelBlockyLibrary`（ID0 空气、ID1 方块 + 1m 碰撞 AABB）并切换 `VoxelMesherBlocky`；
+  - 使用独立材质 `blocky_terrain.tres` / `blocky_terrain.gdshader`；
+  - 新增 `ultra` 档：0.125m、6 级 LOD、view_distance=1024（约 128m）、collision_lods=5。
+- `blocky_terrain.gdshader`：用径向方向做三平面/海拔配色，光照沿用引擎网格法线，避免自定义三平面让方块侧面发黑。
+- `player.gd`：blocky 模式下 VoxelTool 通道切到 TYPE；平滑模式仍为 SDF。
+- 新截图：`docs/render_compare/voxel_blocky_micro.png`（0.25m）、`voxel_blocky_ultra.png`（0.125m）。
+- 新文档：`docs/立方微体素原型_2026-12-24.md`。
+
+### 实测
+
+- blocky micro（0.25m）：约 4.4s 落地、约 9s 遮罩结束，稳定约 215–282 FPS，数据/网格块约 4,200/80。
+- blocky ultra（0.125m）：约 6.6s 落地、约 12s 遮罩结束，稳定约 248–287 FPS，数据/网格块约 4,908/99。
+- 默认 smooth micro 不加 blocky 时不输出 TYPE，保持之前约 9–10s 加载、225–263 FPS。
+- 玩家在 blocky 模式下落在方块顶面（约 3510–3511m），比 smooth 的约 3509.9m 高约 1m；植被仍按 SDF 落点。
+
+### 结论 / 限制
+
+- `VoxelMesherBlocky` 可以和 `VoxelLodTerrain` 一起用，性能能接受；但 0.25m/0.125m 方块仍偏 Minecraft，不是 John Lin 的微体素 + 路径追踪观感。
+- 这是全局替换，不是独立的近场层；远 LOD 方块明显，树/草落点未吸附到方块顶面，blocky 材质缺少法线贴图和精确坡向。
+- 默认仍是 smooth micro；blocky 是实验开关。
+- 下一步若要继续：做只围绕玩家的近场立方体层（0.0625m/0.125m），或直接上自定义微体素渲染器/GDExtension；不要继续全局降分辨率。
 
 ---
 

@@ -9,6 +9,9 @@ extends VoxelGeneratorScript
 # - 洞穴层只在近处 LOD 生成（远景看不见洞穴，省 CPU）。
 
 const SDF_CHANNEL := VoxelBuffer.CHANNEL_SDF
+# Blocky 网格用 CHANNEL_TYPE（0=空气，1=实心方块）。原型阶段同时输出两个通道：
+# 平滑 Transvoxel 地形仍然读 SDF；--terrain-blocky 试验时读 TYPE。
+const TYPE_CHANNEL := VoxelBuffer.CHANNEL_TYPE
 # 洞穴层默认只保留在 LOD0。细层通过 NoiseLayer.max_lod 控制。
 const CAVE_MAX_LOD := 0
 const SOLID_FILL := -100.0
@@ -21,6 +24,8 @@ const EARLY_OUT_MARGIN := 2.0
 # 体素单位 SDF，这样缩放节点只改变分辨率，不改变地形形状。
 @export var voxel_size: float = 1.0
 @export var seed: int = 0
+# 仅在 --terrain-blocky 试验里额外输出 TYPE 通道；平滑默认不会多写一个通道。
+@export var blocky_output: bool = false
 
 @export var layers: Array[NoiseLayer] = []
 @export var ZNlayers: Array[ZN_NoiseLayer] = []
@@ -33,10 +38,16 @@ var _max_offset := 0.0
 
 func _init() -> void:
 	_mutex = Mutex.new()
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--terrain-blocky":
+			blocky_output = true
 
 
 func _get_used_channels_mask() -> int:
-	return 1 << SDF_CHANNEL
+	var mask := 1 << SDF_CHANNEL
+	if blocky_output:
+		mask |= 1 << TYPE_CHANNEL
+	return mask
 
 
 func _ensure_noise_ready() -> void:
@@ -100,9 +111,13 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 	var margin := _max_offset + EARLY_OUT_MARGIN
 	if max_radius + margin < radius:
 		buffer.fill_f(SOLID_FILL, SDF_CHANNEL)
+		if blocky_output:
+			buffer.fill(1, TYPE_CHANNEL)
 		return
 	if min_radius - margin > radius:
 		buffer.fill_f(AIR_FILL, SDF_CHANNEL)
+		if blocky_output:
+			buffer.fill(0, TYPE_CHANNEL)
 		return
 
 	var layer_count := layers.size()
@@ -170,7 +185,10 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 						target_dist += add_noise
 
 				# SDF 存成体素单位；缩放节点后仍能在同一世界表面位置过零。
-				buffer.set_voxel_f((r - target_dist) / vs, x, y, z, SDF_CHANNEL)
+				var sdf := (r - target_dist) / vs
+				buffer.set_voxel_f(sdf, x, y, z, SDF_CHANNEL)
+				if blocky_output:
+					buffer.set_voxel(1 if sdf < 0.0 else 0, x, y, z, TYPE_CHANNEL)
 
 
 ## 供植被/物件放置使用：沿方向迭代求 LOD0 地表半径。

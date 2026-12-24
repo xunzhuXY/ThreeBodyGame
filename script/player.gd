@@ -57,8 +57,12 @@ func _ready():
 	# 从地形获取 VoxelTool 实例
 	voxel_tool = terrain.get_voxel_tool()
 	
-	# 可选：设置默认通道为 SDF（默认就是）
-	voxel_tool.set_channel(VoxelBuffer.CHANNEL_SDF)
+	# 平滑地形用 SDF；--terrain-blocky 试验的 B 立方体地形用 TYPE。
+	# 玩家射线/挖/放都走同一个 VoxelTool，所以只在这里切换通道。
+	if terrain.get("mesher") is VoxelMesherBlocky:
+		voxel_tool.set_channel(VoxelBuffer.CHANNEL_TYPE)
+	else:
+		voxel_tool.set_channel(VoxelBuffer.CHANNEL_SDF)
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	$Camera3D.position = Vector3(0, 0.5, 0)
 	$Camera3D/SpotLight3D.position = Vector3(0,0.5,0)

@@ -7,6 +7,10 @@ extends VoxelLodTerrain
 #   --terrain-profile=quality   0.5m，约 512m 视距（加载较慢）
 #   --terrain-profile=legacy    1m，约 768m 视距（261223.4 的旧画质）
 # 地形分辨率/视距是全局流送成本，切换档位需要重启场景，不能只改一个 uniform。
+#
+# 额外试验开关：--terrain-blocky。它把 VoxelMesherTransvoxel 临时换成
+# VoxelMesherBlocky，用真正的立方体方块生成地表（仍保留当前档位的分辨率/
+# 视距），用于评估“立方微体素地面”是否可行。默认关闭。
 
 const WORLD_HALF_EXTENT := 4096.0
 const LOD_COUNT := 5
@@ -15,22 +19,28 @@ func _ready():
 	# 命令行 --terrain-profile=... 覆盖场景里的默认 micro 档。
 	var profile := ""
 	var terrain_seed := randi()
+	var blocky := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--terrain-profile="):
 			profile = arg.trim_prefix("--terrain-profile=")
 		elif arg.begins_with("--terrain-seed="):
 			terrain_seed = int(arg.trim_prefix("--terrain-seed="))
+		elif arg == "--terrain-blocky":
+			blocky = true
 	if profile != "":
 		_apply_profile(profile)
-	print("[terrain] profile=%s voxel=%.2fm view=%.0fm lod0=%.0fm collision_lods=%d" % [
+	print("[terrain] profile=%s voxel=%.2fm view=%.0fm lod0=%.0fm collision_lods=%d blocky=%s" % [
 		profile if profile != "" else _current_profile_name(),
 		absf(scale.x),
 		absf(scale.x) * float(view_distance),
 		absf(scale.x) * lod_distance,
 		collision_lod_count,
+		blocky,
 	])
 
 	# 获取当前已分配的生成器（保留编辑器中的配置）
+	if blocky:
+		_enable_blocky()
 	var generator = get_generator()
 	if generator and generator is VoxelGeneratorScript:
 		# 生成器按世界坐标评估 SDF；节点缩放到 0.25/0.5 时必须同步体素
@@ -47,10 +57,36 @@ func _ready():
 		print("未找到生成器或类型不正确")
 
 
+func _enable_blocky() -> void:
+	# 试验：用单一方块类型组成 VoxelBlockyLibrary；网格没有 Transvoxel 的
+	# CUSTOM0，所以材质换成同一套三平面贴图的无过渡版本。碰撞沿用方块 AABB。
+	var lib := VoxelBlockyLibrary.new()
+	# ID 0 必须保留给空气；ID 1 才是实心方块。生成器写 TYPE=1 对应下面的 cube。
+	lib.add_model(VoxelBlockyModelEmpty.new())
+	var cube := VoxelBlockyModelCube.new()
+	cube.atlas_size_in_tiles = Vector2i(1, 1)
+	cube.collision_aabbs = [AABB(Vector3.ZERO, Vector3.ONE)]
+	lib.add_model(cube)
+	lib.bake()
+	var blocky_mesher := VoxelMesherBlocky.new()
+	blocky_mesher.library = lib
+	if has_method("set_mesher"):
+		call("set_mesher", blocky_mesher)
+	else:
+		set("mesher", blocky_mesher)
+	var blocky_mat := load("res://scene/planet/blocky_terrain.tres") as Material
+	if blocky_mat != null:
+		material = blocky_mat
+	print("[terrain] blocky mesher enabled")
+
+
 func _apply_profile(name: String) -> void:
 	match name:
 		"micro":
 			_set_profile(0.25, 512, 32.0, 4, 64)
+		"ultra":
+			# 0.125m 近景、6 级 LOD、128m 视距；用于评估更细的立方微体素。
+			_set_profile(0.125, 1024, 32.0, 5, 128, 6)
 		"balanced":
 			_set_profile(0.5, 512, 32.0, 3, 32)
 		"quality":
@@ -61,12 +97,12 @@ func _apply_profile(name: String) -> void:
 			push_warning("[terrain] unknown profile '%s', keeping scene values" % name)
 
 
-func _set_profile(voxel: float, view: int, lod_distance_value: float, collision_lods: int, mesh_block: int) -> void:
+func _set_profile(voxel: float, view: int, lod_distance_value: float, collision_lods: int, mesh_block: int, lod_count_value: int = LOD_COUNT) -> void:
 	scale = Vector3.ONE * voxel
 	view_distance = view
 	lod_distance = lod_distance_value
 	secondary_lod_distance = lod_distance_value
-	lod_count = LOD_COUNT
+	lod_count = lod_count_value
 	collision_lod_count = collision_lods
 	mesh_block_size = mesh_block
 	# 世界半径保持 4096m，只按缩放换算成本地 voxel_bounds。
@@ -79,6 +115,8 @@ func _set_profile(voxel: float, view: int, lod_distance_value: float, collision_
 
 func _current_profile_name() -> String:
 	var voxel := absf(scale.x)
+	if is_equal_approx(voxel, 0.125):
+		return "ultra"
 	if is_equal_approx(voxel, 0.25):
 		return "micro"
 	if is_equal_approx(voxel, 0.5):

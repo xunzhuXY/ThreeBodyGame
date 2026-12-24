@@ -3,13 +3,13 @@
 > 一个在 **Godot 4.6**（双精度构建 + Voxel Tools 模块）里开发的三体系统生存 / 演化原型。
 > 玩家降落在一颗体素行星上，在三颗恒星的混沌引力下求生：看轨道、等纪元、挖矿、建造、观测。
 
-**[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) · [天空与全局光照](docs/天空与全局光照_2026-12-23.md) · [地形与轨道 LOD](docs/地形分辨率与轨道LOD_2026-12-23.md) · [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md) · [体素植被系统](docs/植被系统_2026-12-23.md) · [更新日志](CHANGELOG.md)
+**[English summary](#english-summary)** · [设计文档](docs/设计纲要.md) · [项目现状](docs/项目现状.md) · [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md) · [天空与全局光照](docs/天空与全局光照_2026-12-23.md) · [地形与轨道 LOD](docs/地形分辨率与轨道LOD_2026-12-23.md) · [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md) · [立方体地形原型](docs/立方微体素原型_2026-12-24.md) · [体素植被系统](docs/植被系统_2026-12-23.md) · [更新日志](CHANGELOG.md)
 
-当前版本：**`261224.1`**（2026-12-24）
+当前版本：**`261224.2`**（2026-12-24）
 
 ![0.25m 近景微体素地形与球壳大气](docs/render_compare/terrain_micro_ground.png)
 
-> 当前是开发中原型，不是完整成品：没有主菜单、存档、完整科技树和终局飞船流程；水面尚未加入。默认地形档改为 **0.25m 近景 micro**（约 128m 视距）；0.5m/512m 的原档改为可选 `quality`，另有 `balanced` 和 `legacy`。启动有加载遮罩，落地/稳定后进入游戏。轨道星球 LOD、加载遮罩和纯测试用飞行工具已存在；主游戏正常流程仍没有飞行/科技解锁。0.25m 地形仍是平滑 Transvoxel，不是真正的体素立方地面；球壳大气也仍是 sky-only 近似；和 John Lin 的差距见 [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md)。
+> 当前是开发中原型，不是完整成品：没有主菜单、存档、完整科技树和终局飞船流程；水面尚未加入。默认地形档是 **0.25m 近景 micro**（约 128m 视距）；0.5m/512m 的原档改为可选 `quality`，另有 `balanced` 和 `legacy`。启动有加载遮罩，落地/稳定后进入游戏。轨道星球 LOD、加载遮罩和纯测试用飞行工具已存在；主游戏正常流程仍没有飞行/科技解锁。`.2` 新增了实验性**真立方体地形**开关 `--terrain-blocky`（可与 `--terrain-profile=ultra` 组合成 0.125m 方块近景）；它技术上可用，但观感仍偏 Minecraft，默认不启用。默认 0.25m 地形仍是平滑 Transvoxel；球壳大气仍是 sky-only 近似；和 John Lin 的差距见 [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md) 与 [立方体地形原型](docs/立方微体素原型_2026-12-24.md)。
 
 ## 当前有什么
 
@@ -18,7 +18,8 @@
 - **体素行星**：
   - 半径约 3500 的球形星球，默认 **micro 档：近景 0.25m 基础体素**的 Transvoxel 平滑地形，约 128m 视距，LOD0 约 8m；世界形状与 1m 版本一致；
   - 档位可切换：`micro`（0.25m/128m）、`balanced`（0.5m/256m）、`quality`（0.5m/512m）、`legacy`（1m/768m）；命令行 `--terrain-profile=...`，切换需重启；
-  - 自动 LOD、地形碰撞、挖 / 放；micro 档首次落地约 4.5s、稳定约 8.6s，加载遮罩约 10.4s 淡出（详见性能说明）；
+  - 自动 LOD、地形碰撞、挖 / 放；micro 档首次落地约 4.5s、稳定约 8.6s，加载遮罩约 9.4–10.4s 淡出（详见性能说明）；
+  - 实验性真立方体地形：`--terrain-blocky` 用 `VoxelMesherBlocky` 替换 Transvoxel；`--terrain-blocky --terrain-profile=ultra` 得到 0.125m 近景方块（128m 视距）。默认仍是不启用，详见 [立方体地形原型](docs/立方微体素原型_2026-12-24.md)；
   - 草地 / 岩石 / 沙地 / 雪地四套三平面材质，按海拔与坡度混合；
   - 重力方向跟随球心，玩家可在球面任意方向行走；
   - 高空/轨道视角由独立的**低面数全球 LOD** 代替局部体素地形（见下）。
@@ -51,6 +52,12 @@
 启动加载遮罩（micro 档）：
 
 ![加载遮罩](docs/render_compare/loading_screen.png)
+
+实验性真立方体地形（默认关闭；近景方块更细，但整体观感偏 Minecraft）：
+
+| 0.25m 方块（blocky micro） | 0.125m 方块（blocky ultra） |
+|---|---|
+| ![0.25m 方块地形](docs/render_compare/voxel_blocky_micro.png) | ![0.125m 方块地形](docs/render_compare/voxel_blocky_ultra.png) |
 
 `.5` 的 0.5m/512m 地面图仍保留为 `terrain_05m_ground.png`；`.4` 阶段截图保留为 `atmo_ground_hd.png` / `atmo_orbit.png`。`.3` 阶段截图在 [植被系统](docs/植被系统_2026-12-23.md) 中，地形阶段截图在 [渲染与性能改造](docs/渲染与性能改造_2026-12-23.md)。
 
@@ -167,7 +174,7 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 
 ## 渲染、植被与性能（2026-12-24）
 
-地形/光影/LOD 的改造见 [渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空与 SDFGI 的细节见 [天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，0.5m 地形、轨道 globe 与飞行测试见 [地形与轨道 LOD](docs/地形分辨率与轨道LOD_2026-12-23.md)，新的 0.25m 近景/档位/加载遮罩见 [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md)，植被管线的细节见 [植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
+地形/光影/LOD 的改造见 [渲染与性能改造_2026-12-23.md](docs/渲染与性能改造_2026-12-23.md)，天空与 SDFGI 的细节见 [天空与全局光照_2026-12-23.md](docs/天空与全局光照_2026-12-23.md)，0.5m 地形、轨道 globe 与飞行测试见 [地形与轨道 LOD](docs/地形分辨率与轨道LOD_2026-12-23.md)，新的 0.25m 近景/档位/加载遮罩见 [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md)，真立方体地形实验见 [立方体地形原型](docs/立方微体素原型_2026-12-24.md)，植被管线的细节见 [植被系统_2026-12-23.md](docs/植被系统_2026-12-23.md)。
 
 本机（i9-14900HX + RTX 5070 Laptop，DEBUG 运行，1080p）的参考数据：
 
@@ -177,6 +184,7 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 - **261223.5** 地形基分辨率 1m → 0.5m：稳定后 `runtime_probe` 约 218 FPS（0.5m 地形 + 0.25m 植被 + SDFGI），但首次加载明显变重：约 17 秒落地、约 23 秒稳定；加载期间 FPS 会掉到个位数，`process_ms` 达数百毫秒。0.5m/512m 现在保留为 `--terrain-profile=quality`。
 - **261224.1** 默认地形改为 micro（0.25m/128m）：`runtime_probe` 约 4.5s 落地、8.6s 稳定，加载遮罩约 10.4s 结束，稳定约 263 FPS；数据块从约 18,532 降到约 4,200。代价是视距从 512m 缩到 128m，LOD0 从 32m 缩到 8m。
 - 档位实测：balanced（0.5m/256m）约 5.4s 落地、约 9.6s 遮罩结束、稳定约 273 FPS；legacy（1m/768m）约 6.4s 内落地、约 8.1s 遮罩结束、稳定约 262 FPS。`quality` 仍是最慢的一档。
+- **261224.2** 实验性 blocky：0.25m 方块约 4.4s 落地、约 9s 遮罩结束、稳定约 215–282 FPS；0.125m ultra 方块约 6.6s 落地、约 12s 遮罩结束、稳定约 248–287 FPS、数据块约 4,908。性能可接受，但观感仍偏 Minecraft；默认不启用。默认平滑 micro 的性能没有因为可选 TYPE 通道而退化（默认不写 TYPE）。
 - 轨道 globe（256×128，约 3.3 万顶点）首次生成约 0.36–1.5 秒；高空相机下约 490–620 FPS，但那里本地地形块很少，不是正式轨道性能基准。
 - 相机远裁剪面必须控制在约 200000 以内才能稳定使用 SDFGI；原来的 1e8/1e10 会在双精度构建 + SDFGI 下掉设备（[Godot #114677](https://github.com/godotengine/godot/issues/114677)）。
 - .2 时首次启动约 6 秒落地、植被约 8–10 秒就绪；.3 的 0.25m 植被和 SDFGI、.5 的 0.5m 地形让首次加载/流送逐级变重；.6 通过 micro 档和加载遮罩把默认体验拉回约 10s 内进入游戏，但生成成本本身没有消失。流送期间仍会出现明显帧时间尖峰。
@@ -220,6 +228,11 @@ docs/                    设计、现状、变更、渲染性能、植被说明�
 & "<godot-4.6-voxel-double.exe>" --path . res://tools/runtime_probe.tscn -- --seconds=35 --terrain-seed=7 --terrain-profile=quality
 & "<godot-4.6-voxel-double.exe>" --path . res://tools/runtime_probe.tscn -- --seconds=18 --terrain-seed=7 --terrain-profile=legacy
 
+# 实验性真立方体地形（默认不启用）
+& "<godot-4.6-voxel-double.exe>" --path . res://tools/runtime_probe.tscn -- --seconds=14 --terrain-seed=7 --terrain-blocky
+& "<godot-4.6-voxel-double.exe>" --path . res://tools/runtime_probe.tscn -- --seconds=22 --terrain-seed=7 --terrain-blocky --terrain-profile=ultra
+& "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=18 --timeout=90 --surface-radius=3511 --showcase --terrain-seed=7 --terrain-blocky --terrain-profile=ultra --out=res://docs/render_compare/voxel_blocky_ultra.png
+
 # 固定机位截图（--scale=1.0 为原生画质；不加则用项目默认 FSR2 60%）
 & "<godot-4.6-voxel-double.exe>" --path . res://tools/visual_capture.tscn -- --wait=18 --timeout=80 --surface-radius=3511 --showcase --terrain-seed=7 --out=res://docs/render_compare/terrain_micro_ground.png
 
@@ -244,7 +257,7 @@ python tools/generate_terrain_textures.py
 1. **树/灌木/岩石没有碰撞**：玩家可以从树干和岩石里穿过去；资源点、观测站的射线也还没按物理层过滤，所以本轮没有直接给植被加碰撞。
 2. **植被 LOD / 远景**：树只在 128m、草只在 64m 内存在，没有低模树或 impostor 过渡；森林边缘可能突然消失。
 3. **水面**：反射 / SSR、浅深水色、岸线泡沫与波动。
-4. **微体素地面 / 真正路径追踪**：默认 micro 已到 0.25m 近景，但仍是 Transvoxel 平滑表面，不是立方微体素地面；高细节范围只有约 8m，视距约 128m。0.5m/512m 的 `quality` 仍然很重（约 23 秒稳定）。SDFGI 只是路径追踪的近似，Godot 4.6 没有原生实时路径追踪；John Lin 的定制光线追踪/路径追踪体素引擎是另一条路线，详见 [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md)。
+4. **微体素地面 / 真正路径追踪**：默认 micro 已到 0.25m 近景，但仍是 Transvoxel 平滑表面，不是立方微体素地面；高细节范围只有约 8m，视距约 128m。实验性 `--terrain-blocky` 可以换成真立方体（0.25m，或配合 `ultra` 到 0.125m），性能可接受，但观感仍偏 Minecraft，不是 John Lin 的微体素密度；而且方块是全局替换，没有做独立的近场层。0.5m/512m 的 `quality` 仍然很重（约 23 秒稳定）。SDFGI 只是路径追踪的近似，Godot 4.6 没有原生实时路径追踪；John Lin 的定制光线追踪/路径追踪体素引擎是另一条路线，详见 [性能与微体素近景](docs/性能与微体素LOD_2026-12-24.md) 与 [立方体地形原型](docs/立方微体素原型_2026-12-24.md)。
 5. **一树块一物种**：64m 树块内是同一种树，森林会有明显的“同种成片”感；可以增加块内多物种或 LOD 分组。
 6. **地图视图**：高空会切到轨道 globe，地图视角不再受近景视距限制；但地球/植被/云仍只在 globe 的近似范围内，植被也只在玩家附近 128m 内。
 7. **完整玩法**：主菜单、存档、完整科技树、飞船终局、多周目局外成长。
@@ -253,6 +266,7 @@ python tools/generate_terrain_textures.py
 10. **飞行与轨道星球 LOD**：目前只有 `tools/flight_probe.tscn` 测试工具（自由相机 + 自动上升）；主游戏正常流程没有飞行解锁、飞船控制、碰撞、再入或轨道力学。globe 是低面数近似（256×128，无微体素/云/圆盘前大气），切换是按当前地形视距自动收紧的硬切。未来需要把高度的 LOD/大气逻辑接到正式飞船和科技树上。
 11. **天空是 sky-only 近似**：行星圆盘前没有独立的大气壳层/深度后处理薄雾；云、折射、多次散射和体积光也没有。当前只在行星轮廓外和大气内部产生散射。
 12. **和 John Lin 的差距**：他的 Crystal Islands 是围绕动态体素格式/光线追踪管线和路径追踪 GI 的定制引擎演示；我们是 Godot + Voxel Tools 的 SDF/Transvoxel + SDFGI 路线。这需要专用渲染器/资产管线，不是继续加全局分辨率能补的；目前能做的近景微体素、GI/材质和流送优化会继续推进。
+13. **blocky 实验的未完成项**：真立方体地形的树/草落点仍按 SDF 采样，没有吸附到方块顶面（约 1m 高度差）；blocky 材质没有平滑地形的法线贴图/精确坡向，远 LOD 方块明显；玩家挖/放虽然切到了 TYPE 通道，但未做完整回归。默认继续用平滑 micro，避免影响正常玩法。
 
 ## 版本与更新记录
 
@@ -272,8 +286,8 @@ python tools/generate_terrain_textures.py
 
 ThreeBody is a work-in-progress Godot 4.6 voxel survival prototype set in a chaotic three-star system. It requires a **custom Godot 4.6 build with double precision and the Voxel Tools module**; stock Godot does not include the voxel classes.
 
-Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. Version `261224.1` makes the default terrain profile **micro: 0.25 m near-field Transvoxel within about 128 m**, reducing the first load from about 17 s to land / 23 s to stabilize (version 261223.5's 0.5 m global profile) down to about 4.5 s to land / 8.6 s to stabilize, with a loading overlay that covers the remaining streaming and hides around 10.4 s. Stable runtime is about 263 FPS on the debug build. Terrain profiles are selectable with `--terrain-profile=micro|balanced|quality|legacy` (0.25 m/128 m, 0.5 m/256 m, 0.5 m/512 m, 1 m/768 m). The tradeoff is clear: the default view is short and the terrain is still a smooth Transvoxel surface rather than voxel cubes. The **orbital-planet globe LOD** (generated from the same SDF) takes over at the effective switch height `min(4050 m, planet radius + current view distance)`; a **controllable flight test tool** (`tools/flight_probe.tscn`, not normal gameplay) can ascend through the spherical atmosphere into space. The **spherical, altitude-aware atmosphere** remains sky-only (no in-front-of-planet haze shell, clouds, or full KSP flight/reentry), and the globe is low-poly. SDFGI approximates GI; on this double-precision build camera far must stay within roughly 200,000 (see Godot issue #114677), and the orthographic map view disables SDFGI. Trees/bushes/rocks are 0.25 m voxels and grass is thin closed 3D voxels. FSR2 at 60% remains the default. John Lin's Crystal Islands look comes from a bespoke ray-traced/path-traced voxel engine; the architectural gap is documented in the performance write-up. See [the sky/atmosphere write-up](docs/天空与全局光照_2026-12-23.md), [the terrain/orbital/flight write-up](docs/地形分辨率与轨道LOD_2026-12-23.md), [the performance/microvoxel write-up](docs/性能与微体素LOD_2026-12-24.md), [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md), and [the vegetation write-up](docs/植被系统_2026-12-23.md).
+Gameplay: land on a 3500 m radius voxel planet, survive changing stellar eras, orbit/era forecasts at the observatory, collect and build resources while a unified KDK integrator evolves the three-body system. Version `261224.1` made the default terrain profile **micro: 0.25 m near-field Transvoxel within about 128 m**, reducing the first load to about 4.5 s to land / 8.6 s to stabilize, with a loading overlay that covers the remaining streaming and hides around 10 s. Version `261224.2` adds an **experimental true-cube terrain mode** (`--terrain-blocky`, optionally with `--terrain-profile=ultra` for 0.125 m cubes): `VoxelMesherBlocky` works with VoxelLodTerrain and the current performance budget, but the cube look at 0.25 m / 0.125 m still reads as Minecraft-like rather than John Lin's microvoxels, so it is **not the default**; the smooth micro profile remains the default. Terrain profiles are selectable with `--terrain-profile=micro|ultra|balanced|quality|legacy` (0.25 m/128 m, 0.125 m/128 m, 0.5 m/256 m, 0.5 m/512 m, 1 m/768 m); `ultra` is mainly for the blocky experiment. The tradeoff is clear: the default view is short and the terrain is still a smooth Transvoxel surface rather than voxel cubes. The **orbital-planet globe LOD** (generated from the same SDF) takes over at the effective switch height `min(4050 m, planet radius + current view distance)`; a **controllable flight test tool** (`tools/flight_probe.tscn`, not normal gameplay) can ascend through the spherical atmosphere into space. The **spherical, altitude-aware atmosphere** remains sky-only (no in-front-of-planet haze shell, clouds, or full KSP flight/reentry), and the globe is low-poly. SDFGI approximates GI; on this double-precision build camera far must stay within roughly 200,000 (see Godot issue #114677), and the orthographic map view disables SDFGI. Trees/bushes/rocks are 0.25 m voxels and grass is thin closed 3D voxels. FSR2 at 60% remains the default. John Lin's Crystal Islands look comes from a bespoke ray-traced/path-traced voxel engine; the architectural gap is documented in the performance and blocky prototype write-ups. See [the sky/atmosphere write-up](docs/天空与全局光照_2026-12-23.md), [the terrain/orbital/flight write-up](docs/地形分辨率与轨道LOD_2026-12-23.md), [the performance/microvoxel write-up](docs/性能与微体素LOD_2026-12-24.md), [the cube prototype write-up](docs/立方微体素原型_2026-12-24.md), [the rendering/performance write-up](docs/渲染与性能改造_2026-12-23.md), and [the vegetation write-up](docs/植被系统_2026-12-23.md).
 
-Current version: `261224.1` (2026-12-24). Release notes are in [CHANGELOG.md](CHANGELOG.md).
+Current version: `261224.2` (2026-12-24). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 The project is Chinese-first: code comments and design docs are mostly in Chinese. Issues and pull requests are welcome.
