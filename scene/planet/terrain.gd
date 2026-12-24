@@ -1,16 +1,15 @@
 @tool
 extends VoxelLodTerrain
 
-# 地形画质档。默认的 micro 档把细节集中在玩家脚边，用更短的视距换取
-# 0.25m 的近景体素、更短的首次加载和更高的帧率；需要更远视野时用：
+# 地形画质档。默认是 0.125m blocky ultra：近景完整绘制 96m，96m 外由
+# VoxelLodTerrainFar 的 2m 平滑 LOD（512m 视距）接手。世界种子和体素数据
+# 会持久化，默认 seed=7 的预热缓存随包提供。
 #   --terrain-profile=balanced  0.5m，约 256m 视距
 #   --terrain-profile=quality   0.5m，约 512m 视距（加载较慢）
 #   --terrain-profile=legacy    1m，约 768m 视距（261223.4 的旧画质）
 # 地形分辨率/视距是全局流送成本，切换档位需要重启场景，不能只改一个 uniform。
 #
-# 额外试验开关：--terrain-blocky。它把 VoxelMesherTransvoxel 临时换成
-# VoxelMesherBlocky，用真正的立方体方块生成地表（仍保留当前档位的分辨率/
-# 视距），用于评估“立方微体素地面”是否可行。默认关闭。
+# 平滑回退：--terrain-smooth。兼容旧参数：--terrain-blocky。
 
 const WORLD_HALF_EXTENT := 4096.0
 const LOD_COUNT := 5
@@ -22,25 +21,36 @@ const BLOCKY_TEXTURES: Array[Texture2D] = [
 	preload("res://assets/terrain/snow_albedo.png"),
 ]
 const BLOCKY_MACRO: Texture2D = preload("res://assets/terrain/macro_noise.png")
+const WORLD_SEED_PATH := "user://world_terrain.cfg"
+const WORLD_FORMAT_VERSION := 1
+const DEFAULT_WORLD_SEED := 7
+const CACHE_DIR := "user://terrain_cache"
+const PREWARM_DIR := "res://assets/terrain_cache"
+# 改变生成器/图层/体素格式时加一，旧缓存自动停止使用。
+const CACHE_VERSION := "v8"
 
 func _ready():
 	# 261224.3 起，默认是 0.125m blocky ultra（Teardown 方向）。
 	# 平滑回退：--terrain-smooth（不带 profile 时回到 0.25m smooth micro）。
 	# 兼容旧参数：--terrain-blocky、--terrain-profile=...
 	var profile := ""
-	var terrain_seed := randi()
+	var cli_seed := -1
+	var new_seed := false
 	var blocky := true
 	var smooth_requested := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--terrain-profile="):
 			profile = arg.trim_prefix("--terrain-profile=")
 		elif arg.begins_with("--terrain-seed="):
-			terrain_seed = int(arg.trim_prefix("--terrain-seed="))
+			cli_seed = int(arg.trim_prefix("--terrain-seed="))
+		elif arg == "--terrain-new-seed":
+			new_seed = true
 		elif arg == "--terrain-smooth":
 			blocky = false
 			smooth_requested = true
 		elif arg == "--terrain-blocky":
 			blocky = true
+	var terrain_seed := _resolve_world_seed(cli_seed, new_seed)
 	if profile == "":
 		profile = "micro" if smooth_requested else "ultra"
 	_apply_profile(profile)
@@ -70,6 +80,61 @@ func _ready():
 		print("地形生成器种子已更新为: ", generator.seed)
 	else:
 		print("未找到生成器或类型不正确")
+
+	_setup_near_cache(terrain_seed, profile, blocky)
+
+
+func _resolve_world_seed(cli_seed: int, new_seed: bool) -> int:
+	if cli_seed >= 0:
+		return cli_seed
+	# 编辑器里的 @tool 只做预览，不要创建/改写用户的种子存档。
+	if Engine.is_editor_hint():
+		return randi()
+	var cfg := ConfigFile.new()
+	var err := cfg.load(WORLD_SEED_PATH)
+	if not new_seed and err == OK and int(cfg.get_value("terrain", "world_format", 0)) == WORLD_FORMAT_VERSION:
+		var saved := int(cfg.get_value("terrain", "seed", -1))
+		if saved >= 0:
+			return saved
+	# 首次运行（或旧格式种子存档）固定到 7；这样能直接命中随包预热的缓存。
+	# 想要新世界用 --terrain-new-seed，指定种子用 --terrain-seed=N。
+	var generated := randi() if new_seed else DEFAULT_WORLD_SEED
+	cfg.set_value("terrain", "seed", generated)
+	cfg.set_value("terrain", "world_format", WORLD_FORMAT_VERSION)
+	cfg.set_value("terrain", "cache_version", CACHE_VERSION)
+	cfg.save(WORLD_SEED_PATH)
+	print("[terrain] world seed=%d saved to %s" % [generated, WORLD_SEED_PATH])
+	return generated
+
+
+func _setup_near_cache(seed_value: int, profile_name: String, is_blocky: bool) -> void:
+	if Engine.is_editor_hint():
+		return
+	var cache_root := ProjectSettings.globalize_path(CACHE_DIR)
+	DirAccess.make_dir_recursive_absolute(cache_root)
+	var mode := "blocky" if is_blocky else "smooth"
+	var file_name := "near_%s_%d_%s_%s.sqlite" % [CACHE_VERSION, seed_value, profile_name, mode]
+	var path := "%s/%s" % [CACHE_DIR, file_name]
+	_copy_prewarm_cache(file_name)
+	var stream := VoxelStreamSQLite.new()
+	stream.database_path = path
+	stream.save_generator_output = true
+	set_stream(stream)
+	# 保持生成的块在内存中，save_generator_output 才会落盘；同时减少流送重复生成。
+	cache_generated_blocks = true
+	print("[terrain] near cache=%s" % path)
+
+
+func _copy_prewarm_cache(file_name: String) -> void:
+	var dst := ProjectSettings.globalize_path("%s/%s" % [CACHE_DIR, file_name])
+	if FileAccess.file_exists(dst):
+		return
+	var src := ProjectSettings.globalize_path("%s/%s" % [PREWARM_DIR, file_name])
+	if not FileAccess.file_exists(src):
+		return
+	var err := DirAccess.copy_absolute(src, dst)
+	if err == OK:
+		print("[terrain] prewarm cache copied: %s" % file_name)
 
 
 func _enable_blocky() -> void:
@@ -107,10 +172,10 @@ func _apply_profile(name: String) -> void:
 		"micro":
 			_set_profile(0.25, 512, 32.0, 4, 64)
 		"ultra":
-			# 0.125m 近景；LOD0 半径 3m，6 级 LOD 覆盖到 96m；画面完整绘制
-			# 96m 内的 blocky（最后一级 4m 方块），碰撞到 48m；更远处由
-			# VoxelLodTerrainFar 的 2m 平滑 LOD（512m 视距，含碰撞）接手。
-			_set_profile(0.125, 768, 24.0, 5, 128, 6)
+			# 0.125m 近景；LOD0 半径 4m，6 级 LOD 覆盖到 96m，最后一级 4m
+			# 方块；画面完整绘制 96m；更远处由 VoxelLodTerrainFar 的 2m
+			# 平滑 LOD（512m 视距，含碰撞）接手。
+			_set_profile(0.125, 768, 32.0, 5, 128, 6)
 		"balanced":
 			_set_profile(0.5, 512, 32.0, 3, 32)
 		"quality":

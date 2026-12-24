@@ -8,6 +8,41 @@
 
 ---
 
+## [261224.8] - 2026-12-24
+
+回应“每次重新绘制 / 走两步就变粗 / 每次重算高度 / 加载慢”：加入世界种子持久化、SQLite 体素缓存与默认世界预热缓存；近景 LOD0 半径 3m→4m，并提高体素主线程预算。
+
+### 改动
+
+- `terrain.gd`：
+  - 世界种子保存到 `user://world_terrain.cfg`（`world_format=1`）；默认固定在 seed=7；`--terrain-new-seed` 生成新世界；`--terrain-seed` 指定临时种子；
+  - 近景使用 `VoxelStreamSQLite`（`save_generator_output=true`、`cache_generated_blocks=true`），文件 `user://terrain_cache/near_v8_<seed>_<profile>_<mode>.sqlite`；
+  - 首次运行会从 `res://assets/terrain_cache/` 复制默认 seed=7 的预热缓存；
+  - 编辑器 @tool 不再创建/改写种子存档或缓存。
+- `far_terrain.gd`：远景也使用独立的 SQLite 缓存（`far_v8_<seed>_<scale>.sqlite`），同样复制预热缓存；
+- 缓存版本常量 `CACHE_VERSION="v8"`；更改生成器/图层时需递增，否则旧缓存仍会被读到；
+- 近景 LOD0 半径 3m→4m（`lod_distance=32`），`lod_fade_duration` 0.2→0.5；
+- `project.godot`：`threads/main/time_budget_ms` 3→8，首次生成/网格化更快；
+- 随包预热文件：`assets/terrain_cache/near_v8_7_ultra_blocky.sqlite`（约 0.7MB）、`far_v8_7_2.00m.sqlite`（约 1.9MB）；
+- 文档新增 [种子与地形缓存](docs/种子与地形缓存_2026-12-24.md)。
+
+### 实测
+
+- 默认 seed=7（预热缓存）：加载遮罩约 **3.9s**，稳定约 **226 FPS**，近景 4,032/87，远景 816/20；
+- 新 seed 第一次（`--terrain-seed=888111`）：约 10.5s；同一 seed 第二次：约 3.9s；
+- `--terrain-smooth`（seed=7 首次）：约 10.1s；
+- 近景 LOD0 0.125m 半径 4m；96m 完整绘制；96m 外仍为 2m 平滑远景。
+
+### 取舍/未完成
+
+- 缓存只缓存体素数据，不缓存网格；网格/LOD 仍按相机重建；
+- 新 seed 第一次仍需生成；“默认 seed=7 预热”只是默认世界的快路径；
+- 走几步后旧地面仍会在 LOD0 半径外切换成粗 LOD；这是 LOD 机制，缓存只减少重算，不阻止降级；
+- 挖/放后的持久化走同一 stream，但没有单独跑完整回归；
+- 缓存未自动清理容量；旧 seed/profile 的数据库会累积。
+
+---
+
 ## [261224.7] - 2026-12-24
 
 回应用户反馈“远处/中景没完全加载、加载遮罩消失得太早”：把近景 blocky 完整绘制范围从 32m 拉回 **96m**，并让加载遮罩等待两层地形的数据/网格块稳定后再消失。
