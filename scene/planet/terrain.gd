@@ -27,7 +27,7 @@ const DEFAULT_WORLD_SEED := 7
 const CACHE_DIR := "user://terrain_cache"
 const PREWARM_DIR := "res://assets/terrain_cache"
 # 改变生成器/图层/体素格式时加一，旧缓存自动停止使用。
-const CACHE_VERSION := "v8"
+const CACHE_VERSION := "v9"
 
 func _ready():
 	# 261224.3 起，默认是 0.125m blocky ultra（Teardown 方向）。
@@ -95,6 +95,9 @@ func _resolve_world_seed(cli_seed: int, new_seed: bool) -> int:
 	if not new_seed and err == OK and int(cfg.get_value("terrain", "world_format", 0)) == WORLD_FORMAT_VERSION:
 		var saved := int(cfg.get_value("terrain", "seed", -1))
 		if saved >= 0:
+			if str(cfg.get_value("terrain", "cache_version", "")) != CACHE_VERSION:
+				cfg.set_value("terrain", "cache_version", CACHE_VERSION)
+				cfg.save(WORLD_SEED_PATH)
 			return saved
 	# 首次运行（或旧格式种子存档）固定到 7；这样能直接命中随包预热的缓存。
 	# 想要新世界用 --terrain-new-seed，指定种子用 --terrain-seed=N。
@@ -172,10 +175,10 @@ func _apply_profile(name: String) -> void:
 		"micro":
 			_set_profile(0.25, 512, 32.0, 4, 64)
 		"ultra":
-			# 0.125m 近景；LOD0 半径 4m，6 级 LOD 覆盖到 96m，最后一级 4m
-			# 方块；画面完整绘制 96m；更远处由 VoxelLodTerrainFar 的 2m
-			# 平滑 LOD（512m 视距，含碰撞）接手。
-			_set_profile(0.125, 768, 32.0, 5, 128, 6)
+			# 0.25m 近景；LOD0 半径 12m，4 级 LOD 覆盖到 96m。12m 内保持
+			# 0.25m 真方块，12m 外再进入 0.5m/1m/2m LOD；更远处由
+			# VoxelLodTerrainFar 的 2m 平滑 LOD（512m 视距，含碰撞）接手。
+			_set_profile(0.25, 384, 48.0, 4, 128, 4)
 		"balanced":
 			_set_profile(0.5, 512, 32.0, 3, 32)
 		"quality":

@@ -9,7 +9,7 @@ extends VoxelLodTerrain
 
 const CACHE_DIR := "user://terrain_cache"
 const PREWARM_DIR := "res://assets/terrain_cache"
-const CACHE_VERSION := "v8"
+const CACHE_VERSION := "v9"
 
 @export var main_terrain_path: NodePath = ^"../VoxelLodTerrain2"
 @export var debug_log := true
